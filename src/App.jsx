@@ -5,8 +5,9 @@ import {
   Sprout, HeartHandshake, Undo2, Sun, Mic, Send, BookOpen, Bookmark,
   BookmarkCheck, Share2, Volume2, Home, CalendarHeart, Type, Heart,
   Sparkles, HandHeart, Check, Play, Pause, RotateCcw, ChevronDown,
+  GraduationCap, Plane, HeartPulse, Briefcase, Hourglass, Gem, Flower2, Baby,
 } from 'lucide-react'
-import { FEELINGS, getVerse, getPassage, matchFeeling } from './data/feelings'
+import { FEELINGS, SITUATIONS, getVerse, getPassage, matchFeeling, poolSorted } from './data/feelings'
 
 const AR_DIGITS = '٠١٢٣٤٥٦٧٨٩'
 const toAr = (n) => String(n).replace(/\d/g, (d) => AR_DIGITS[d])
@@ -15,6 +16,22 @@ const ICONS = {
   waves: Waves, shield: Shield, rain: CloudRain, moon: Moon, compass: Compass,
   battery: BatteryLow, heartcrack: HeartCrack, flame: Flame, wheat: Sprout,
   bandage: HeartHandshake, undo: Undo2, sun: Sun,
+}
+const SIT_ICONS = {
+  exam: GraduationCap, travel: Plane, sick: HeartPulse, job: Briefcase,
+  waiting: Hourglass, wedding: Gem, grief: Flower2, newborn: Baby,
+}
+const INTENSITIES = {
+  light: { label: 'خفيف', desc: 'مقطع قصير هادي يطمّنك' },
+  heavy: { label: 'تقيل', desc: 'مقطع أطول تعيش معاه أكتر' },
+  heaviest: { label: 'تقيل أوي', desc: 'مقطعين ورا بعض — احنا معاك للآخر' },
+}
+// تنسيق مدة تقريبية بالعربي لوصف كل مستوى شدة
+const fmtDur = (s) => {
+  if (!s) return ''
+  if (s < 55) return `حوالي ${toAr(s)} ثانية`
+  const m = Math.round(s / 60)
+  return m <= 1 ? 'حوالي دقيقة' : `حوالي ${toAr(m)} دقايق`
 }
 const GOLD = '#C9A24B'
 // انتقالات موحّدة بين كل الشاشات: هادية وبطيئة (دخول 0.8s / خروج 0.5s، easeOut دايماً)
@@ -147,7 +164,7 @@ function VerseBlock({ verseRef, feelingLabel, saved, onToggleSave, onShare, show
 
 // مقطع قرآني كامل: آيات متتالية بتتلو ورا بعضها، والآية الجارية هي اللي بتتكشف كلمة كلمة مع التلاوة.
 // كارت المشاركة بيستخدم الآية المحورية بس (themeRef) — المقطع كله للاستماع والعيش معاه هنا.
-function PassageBlock({ passageKey, feelingLabel, saved, onToggleSave, onShare, showDeep = false }) {
+function PassageBlock({ passageKey, feelingLabel, saved, onToggleSave, onShare, showDeep = false, autoStart = false, onComplete }) {
   const reduce = useReducedMotion()
   const p = getPassage(passageKey)
   const [idx, setIdx] = useState(0)
@@ -161,7 +178,14 @@ function PassageBlock({ passageKey, feelingLabel, saved, onToggleSave, onShare, 
   const audioRef = useRef(null)
   const rowRefs = useRef([])
   const shareTimer = useRef(null)
+  const completedRef = useRef(false)
   const total = p ? p.ayat.length : 0
+
+  // بداية تلقائية (المقطع التاني في جلسة «تقيل أوي» المتسلسلة)
+  useEffect(() => {
+    if (autoStart && !started) { setStarted(true); setSession(s => s + 1); setWantPlay(true) }
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [autoStart])
 
   useEffect(() => {
     const a = audioRef.current
@@ -195,7 +219,10 @@ function PassageBlock({ passageKey, feelingLabel, saved, onToggleSave, onShare, 
   const replay = () => { setIdx(0); setFrac(0); setStarted(true); setSession(s => s + 1); setWantPlay(true) }
   const onEnded = () => {
     if (idx < total - 1) { setIdx(idx + 1); setFrac(0) }
-    else { setWantPlay(false); setPlaying(false); setFrac(1) }
+    else {
+      setWantPlay(false); setPlaying(false); setFrac(1)
+      if (onComplete && !completedRef.current) { completedRef.current = true; onComplete() }
+    }
   }
   const doShare = () => {
     onShare(themeVerse, feelingLabel)
@@ -416,10 +443,35 @@ function FeelingCard({ f, i, onPick, reduce }) {
   )
 }
 
+// كروت المواقف بهدوء أكبر من كروت المشاعر: خلفية أغمق وأهدى، وأيقونة خطية بلون الموقف من غير توهج
+function SituationCard({ s, i, onPick, reduce }) {
+  const Icon = SIT_ICONS[s.icon] || Heart
+  return (
+    <motion.button onClick={() => onPick(s)}
+      initial={{ opacity: 0, y: reduce ? 0 : 14 }} animate={{ opacity: 1, y: 0 }}
+      transition={{ delay: reduce ? 0 : i * 0.05, duration: 0.6, ease: 'easeOut' }}
+      whileTap={{ scale: 0.97 }}
+      className="rounded-3xl bg-night-2/80 ring-1 ring-white/8 hover:ring-white/20 px-4 py-6 flex flex-col items-center gap-3 h-[150px] justify-center transition-shadow duration-500">
+      <span className="w-12 h-12 rounded-full flex items-center justify-center shrink-0 ring-1"
+        style={{ background: 'rgba(255,255,255,.04)', color: s.color, boxShadow: `inset 0 0 0 1px ${s.color}30` }}>
+        <Icon size={26} strokeWidth={1.6} />
+      </span>
+      <span className="text-base sm:text-lg font-semibold px-1 font-display" style={{ lineHeight: 1.6 }}>{s.label}</span>
+    </motion.button>
+  )
+}
+
 export default function App() {
   const reduce = useReducedMotion()
   const [screen, setScreen] = useState('home')
-  const [feeling, setFeeling] = useState(null)
+  const [pack, setPack] = useState(null) // حزمة شعور أو موقف — نفس الشاشات للاتنين
+  const [intensity, setIntensity] = useState(null) // 'light' | 'heavy' | 'heaviest' للمشاعر بس
+  const [sessionKeys, setSessionKeys] = useState([]) // مقاطع جلسة الاستماع الحالية بالترتيب
+  const [sessionIdx, setSessionIdx] = useState(0)
+  const [chainWait, setChainWait] = useState(false) // فاصل «لسه معاك…» بين مقطعين في جلسة تقيل أوي
+  const [poolNote, setPoolNote] = useState(false) // اتعرضت كل مقاطع الشعور وبدأ الحوض من الأول
+  const [breatheFast, setBreatheFast] = useState(false)
+  const [seen, setSeen] = useState(() => load('qalbik.seen', {}))
   const [sentence, setSentence] = useState('')
   const [noMatch, setNoMatch] = useState(false)
   const [listening, setListening] = useState(false)
@@ -432,19 +484,65 @@ export default function App() {
 
   useEffect(() => { save('qalbik.diary', diary) }, [diary])
   useEffect(() => { save('qalbik.saved', savedVerses) }, [savedVerses])
+  useEffect(() => { save('qalbik.seen', seen) }, [seen])
   useEffect(() => {
     save('qalbik.large', large)
     document.documentElement.style.fontSize = large ? '20px' : '16px'
     return () => { document.documentElement.style.fontSize = '16px' }
   }, [large])
 
-  const pick = (f) => { setFeeling(f); setChecked(null); setShowDeep(false); setNoMatch(false); setScreen('breathe') }
+  // اختيار مقاطع الجلسة من حوض الشعور حسب الشدة — من غير تكرار لحد ما الحوض يخلص
+  const chooseSession = (f, level, seenMap) => {
+    const sorted = poolSorted(f)
+    let heard = Array.isArray(seenMap[f.id]) ? seenMap[f.id] : []
+    let reset = false
+    let unseen = sorted.filter(p => !heard.includes(p.key))
+    if (unseen.length === 0) { heard = []; unseen = sorted; reset = true }
+    let keys
+    if (level === 'light') keys = [unseen[0].key]
+    else if (level === 'heavy') keys = [unseen[Math.floor(unseen.length / 2)].key]
+    else {
+      const longest = unseen[unseen.length - 1].key
+      const rest = unseen.filter(p => p.key !== longest)
+      keys = rest.length ? [longest, rest[rest.length - 1].key] : [longest]
+    }
+    const nextSeen = { ...seenMap, [f.id]: [...heard, ...keys.filter(k => !heard.includes(k))] }
+    return { keys, nextSeen, reset }
+  }
+
+  const startSession = (f, level, seenMap, fast = false) => {
+    const { keys, nextSeen, reset } = chooseSession(f, level, seenMap)
+    setSeen(nextSeen)
+    setSessionKeys(keys); setSessionIdx(0); setChainWait(false)
+    setPoolNote(reset); setIntensity(level); setChecked(null); setShowDeep(false)
+    setBreatheFast(fast); setScreen('breathe')
+    return nextSeen
+  }
+
+  // اختيار شعور → شاشة الشدة الأول (المقاطع بتتحدد من هناك)
+  const pick = (f) => { setPack(f); setIntensity(null); setChecked(null); setShowDeep(false); setNoMatch(false); setPoolNote(false); setScreen('intensity') }
+  // اختيار موقف → تنفّس على طول من غير شدة
+  const pickSituation = (s) => {
+    setPack(s); setIntensity(null); setSessionKeys([s.passageKey]); setSessionIdx(0); setChainWait(false)
+    setChecked(null); setShowDeep(false); setNoMatch(false); setPoolNote(false); setBreatheFast(false); setScreen('breathe')
+  }
+  const chooseIntensity = (level) => { if (pack) startSession(pack, level, seen) }
+  // «اسمع مقطع تاني»: نفس الشعور ونفس الشدة، والمقطع الجاي اللي لسه ما اتسمعش
+  const anotherPassage = () => { if (pack) startSession(pack, intensity || 'heavy', seen, true) }
 
   useEffect(() => {
     if (screen !== 'breathe') return
-    const t = setTimeout(() => setScreen('pack'), reduce ? 600 : 4200)
+    const t = setTimeout(() => setScreen('pack'), reduce ? 600 : breatheFast ? 1800 : 4200)
     return () => clearTimeout(t)
-  }, [screen, reduce])
+  }, [screen, reduce, breatheFast])
+
+  // تسلسل «تقيل أوي»: فاصل هادي وبعدين المقطع التاني بيبدأ لوحده
+  useEffect(() => {
+    if (!chainWait) return
+    const t = setTimeout(() => { setChainWait(false); setSessionIdx(i => i + 1) }, reduce ? 500 : 2600)
+    return () => clearTimeout(t)
+  }, [chainWait, reduce])
+  const onPassageComplete = () => { if (sessionIdx < sessionKeys.length - 1) setChainWait(true) }
 
   const submitSentence = () => { const f = matchFeeling(sentence); if (f) pick(f); else setNoMatch(true) }
 
@@ -463,11 +561,11 @@ export default function App() {
     setListening(true); rec.start()
   }
 
-  const speak = (pack) => {
+  const speak = (pk) => {
     try {
-      const passage = getPassage(pack.passageKey)
-      const meanings = passage.ayat.map(a => a.tafsir).join(' ')
-      const u = new SpeechSynthesisUtterance(`معاني الآيات: ${meanings}. وحديث نبوي: ${pack.hadith.text}. والدعاء: ${pack.dua.text}`)
+      const keys = sessionKeys.length ? sessionKeys : [pk.passageKey]
+      const meanings = keys.flatMap(k => (getPassage(k)?.ayat || []).map(a => a.tafsir)).join(' ')
+      const u = new SpeechSynthesisUtterance(`معاني الآيات: ${meanings}. وحديث نبوي: ${pk.hadith.text}. والدعاء: ${pk.dua.text}`)
       u.lang = 'ar-EG'; u.rate = 0.92
       speechSynthesis.cancel(); speechSynthesis.speak(u)
     } catch {}
@@ -476,19 +574,27 @@ export default function App() {
   const answerCheck = (ans) => {
     setChecked(ans)
     if (ans === 'worse') setShowDeep(true)
-    setDiary(d => [{ id: Date.now(), date: new Date().toISOString(), feelingId: feeling.id, label: feeling.label, helped: ans }, ...d].slice(0, 120))
+    const isSit = pack.kind === 'situation'
+    setDiary(d => [{
+      id: Date.now(), date: new Date().toISOString(),
+      kind: isSit ? 'situation' : 'feeling',
+      feelingId: isSit ? null : pack.id, situationId: isSit ? pack.id : null,
+      label: pack.label, intensity: isSit ? null : intensity, helped: ans,
+    }, ...d].slice(0, 120))
   }
 
   const isSaved = (ref) => savedVerses.some(s => (s.kind || 'verse') === 'verse' && s.ref === ref)
   const toggleSave = (v, label) => setSavedVerses(s => isSaved(v.ref) ? s.filter(x => !((x.kind || 'verse') === 'verse' && x.ref === v.ref)) : [{ kind: 'verse', ref: v.ref, label, date: new Date().toISOString() }, ...s])
   const isPassageSaved = (key) => savedVerses.some(s => s.kind === 'passage' && s.key === key)
   const toggleSavePassage = ({ key, label, refLabel }) => setSavedVerses(s => isPassageSaved(key) ? s.filter(x => !(x.kind === 'passage' && x.key === key)) : [{ kind: 'passage', key, label, refLabel, date: new Date().toISOString() }, ...s])
-  const goHome = () => { try { speechSynthesis.cancel() } catch {}; setScreen('home'); setFeeling(null); setSentence(''); setNoMatch(false); window.scrollTo({ top: 0 }) }
+  const goHome = () => { try { speechSynthesis.cancel() } catch {}; setScreen('home'); setPack(null); setIntensity(null); setSessionKeys([]); setSentence(''); setNoMatch(false); window.scrollTo({ top: 0 }) }
   const heroParallax = (e) => {
     if (reduce || e.pointerType !== 'mouse') return
     setPar({ x: (e.clientX / window.innerWidth - 0.5) * 10, y: (e.clientY / window.innerHeight - 0.5) * 8 })
   }
   const feelingOf = (id) => FEELINGS.find(f => f.id === id)
+  const situationOf = (id) => SITUATIONS.find(s => s.id === id)
+  const packColorOf = (e) => (e.kind === 'situation' ? situationOf(e.situationId)?.color : feelingOf(e.feelingId)?.color) || GOLD
   const navItems = [
     { id: 'home', label: 'الرئيسية', Icon: Home, active: !['diary', 'saved'].includes(screen), go: goHome },
     { id: 'diary', label: 'دفتري', Icon: CalendarHeart, active: screen === 'diary', go: () => setScreen('diary') },
@@ -543,6 +649,16 @@ export default function App() {
                 ))}
               </div>
 
+              <div className="mt-14">
+                <h2 className="text-center font-display font-bold text-2xl sm:text-3xl mb-2">ولا انت في موقف معين؟</h2>
+                <p className="text-center text-cream/65 mb-7 text-lg">مواقف بنعدّي بيها كلنا… ولكل موقف كلام من ربنا يطبطب عليك فيه</p>
+                <div className="grid grid-cols-2 sm:grid-cols-4 gap-3 sm:gap-4">
+                  {SITUATIONS.map((s, i) => (
+                    <SituationCard key={s.id} s={s} i={i} onPick={pickSituation} reduce={reduce} />
+                  ))}
+                </div>
+              </div>
+
               <div className="mt-10 max-w-3xl mx-auto rounded-3xl glass p-5 sm:p-6">
                 <p className="text-center text-cream/80 mb-4 text-lg">أو قُلّنا بجملة واحدة… بصوتك أو بالكتابة</p>
                 <div className="flex flex-col sm:flex-row gap-3">
@@ -567,12 +683,51 @@ export default function App() {
             </motion.div>
           )}
 
-          {screen === 'breathe' && feeling && (
+          {screen === 'intensity' && pack && (
+            <motion.div key="intensity" className="min-h-[70vh] flex flex-col items-center justify-center text-center pt-10"
+              initial={{ opacity: 0, y: 18 }} animate={{ opacity: 1, y: 0 }} exit={{ opacity: 0, y: -12, transition: SCREEN_OUT }} transition={SCREEN_IN}>
+              <p className="text-xl text-cream/75 mb-2 font-display">سمعتك… انت حاسس إنك <span style={{ color: pack.color }} className="font-bold">{pack.label}</span></p>
+              <h2 className="font-display font-bold mb-3" style={{ fontSize: 'clamp(2rem, 6vw, 3.2rem)', lineHeight: 1.5 }}>تقيل عليك قد ايه؟</h2>
+              <p className="text-cream/60 mb-10 text-lg">اختار على مهلك — وكل اختيار هيسمّعك مقطع لسه ما سمعتوش</p>
+              <div className="grid grid-cols-1 sm:grid-cols-3 gap-4 w-full max-w-3xl">
+                {['light', 'heavy', 'heaviest'].map((level, i) => {
+                  const sorted = poolSorted(pack)
+                  const heard = Array.isArray(seen[pack.id]) ? seen[pack.id] : []
+                  const unseen = sorted.filter(p => !heard.includes(p.key))
+                  const eff = unseen.length ? unseen : sorted
+                  const est = level === 'light' ? eff[0].seconds
+                    : level === 'heavy' ? eff[Math.floor(eff.length / 2)].seconds
+                    : eff[eff.length - 1].seconds + (eff.length > 1 ? eff[eff.length - 2].seconds : 0)
+                  return (
+                    <motion.button key={level} onClick={() => chooseIntensity(level)}
+                      initial={{ opacity: 0, y: reduce ? 0 : 16 }} animate={{ opacity: 1, y: 0 }}
+                      transition={{ delay: reduce ? 0 : i * 0.09, duration: 0.6, ease: 'easeOut' }}
+                      whileTap={{ scale: 0.97 }}
+                      className="rounded-3xl glass px-5 py-8 flex flex-col items-center gap-2 min-h-[168px] justify-center hover:ring-gold/50 ring-1 ring-white/10 transition">
+                      <span className="flex gap-1.5 mb-1" aria-hidden="true">
+                        {[0, 1, 2].map(n => (
+                          <span key={n} className="w-2.5 h-2.5 rounded-full" style={{ background: n <= i ? GOLD : 'rgba(255,255,255,.15)' }} />
+                        ))}
+                      </span>
+                      <span className="font-display font-bold text-2xl">{INTENSITIES[level].label}</span>
+                      <span className="text-cream/70" style={{ lineHeight: 1.9 }}>{INTENSITIES[level].desc}</span>
+                      <span className="text-sm text-gold-soft">{fmtDur(est)} تلاوة</span>
+                    </motion.button>
+                  )
+                })}
+              </div>
+              <button onClick={goHome} className="mt-10 rounded-full px-6 py-3 bg-night-2 ring-1 ring-white/15 min-h-[52px]">رجوع</button>
+            </motion.div>
+          )}
+
+          {screen === 'breathe' && pack && (
             <motion.div key="breathe" className="min-h-[70vh] flex flex-col items-center justify-center text-center relative"
               initial={{ opacity: 0 }} animate={{ opacity: 1 }} exit={{ opacity: 0, transition: SCREEN_OUT }} transition={SCREEN_IN}>
               <motion.div animate={reduce ? {} : { opacity: [0.25, 0.7, 0.25] }} transition={{ duration: 4, ease: 'easeInOut' }}
-                className="absolute inset-0 pointer-events-none rounded-full blur-3xl" style={{ background: `radial-gradient(circle at center, ${feeling.color}33 0%, rgba(201,162,75,.12) 45%, transparent 70%)` }} />
-              <p className="relative text-2xl text-cream/85 mb-3 font-display">سمعتك… انت حاسس إنك <span style={{ color: feeling.color }} className="font-bold">{feeling.label}</span></p>
+                className="absolute inset-0 pointer-events-none rounded-full blur-3xl" style={{ background: `radial-gradient(circle at center, ${pack.color}33 0%, rgba(201,162,75,.12) 45%, transparent 70%)` }} />
+              <p className="relative text-2xl text-cream/85 mb-3 font-display">{pack.kind === 'situation'
+                ? <>سمعتك… وانت في موقف: <span style={{ color: pack.color }} className="font-bold">{pack.label}</span></>
+                : <>سمعتك… انت حاسس إنك <span style={{ color: pack.color }} className="font-bold">{pack.label}</span></>}</p>
               <p className="relative text-cream/60 mb-10">خد نفس على مهلك…</p>
               <motion.div animate={reduce ? {} : { scale: [1, 1.35, 1] }} transition={{ duration: 4, ease: 'easeInOut' }}
                 className="relative w-44 h-44 rounded-full flex items-center justify-center ring-2 ring-gold"
@@ -583,42 +738,77 @@ export default function App() {
             </motion.div>
           )}
 
-          {screen === 'pack' && feeling && (
+          {screen === 'pack' && pack && (
             <motion.div key="pack" initial={{ opacity: 0, y: 18 }} animate={{ opacity: 1, y: 0 }} exit={{ opacity: 0, transition: SCREEN_OUT }} transition={SCREEN_IN} className="pt-6 space-y-8 max-w-3xl mx-auto">
               <div className="text-center">
-                <p className="text-xl text-cream/80 font-display">للي حاسس إنه <span className="font-bold" style={{ color: feeling.color }}>{feeling.label}</span>… ربنا بيقولك:</p>
+                <p className="text-xl text-cream/80 font-display">{pack.kind === 'situation'
+                  ? <>وانت في موقف: <span className="font-bold" style={{ color: pack.color }}>{pack.label}</span>… ربنا معاك وبيقولك:</>
+                  : <>للي حاسس إنه <span className="font-bold" style={{ color: pack.color }}>{pack.label}</span>… ربنا بيقولك:</>}</p>
+                {intensity && (
+                  <p className="mt-3 inline-block rounded-full bg-night-3 ring-1 ring-white/10 px-4 py-1.5 text-sm text-cream/70">
+                    مستوى اليوم: <span className="text-gold-soft font-semibold">{INTENSITIES[intensity].label}</span>
+                    {sessionKeys.length > 1 && <> · جلستك مقطعين ورا بعض ({toAr(sessionIdx + 1)} من {toAr(sessionKeys.length)})</>}
+                  </p>
+                )}
+                {poolNote && (
+                  <p className="mt-3 text-gold-soft/90 text-base">سمعت كل مقاطع الشعور ده قبل كده — هنبدأ الحوض من الأول، وربنا يطمّنك في كل مرة.</p>
+                )}
                 {large && (
-                  <button onClick={() => speak(feeling)} className="mt-4 inline-flex items-center gap-2 rounded-full px-5 py-3 bg-night-3 ring-1 ring-gold/50 text-gold-soft min-h-[52px]">
-                    <Volume2 size={20} /> اسمع المعنى والحديث والدعاء بصوت عالي
-                  </button>
+                  <div>
+                    <button onClick={() => speak(pack)} className="mt-4 inline-flex items-center gap-2 rounded-full px-5 py-3 bg-night-3 ring-1 ring-gold/50 text-gold-soft min-h-[52px]">
+                      <Volume2 size={20} /> اسمع المعنى والحديث والدعاء بصوت عالي
+                    </button>
+                  </div>
                 )}
               </div>
 
-              <Reveal delay={0.05}><PassageBlock passageKey={feeling.passageKey} feelingLabel={feeling.label} saved={isPassageSaved(feeling.passageKey)} onToggleSave={toggleSavePassage} onShare={shareVerseCard} /></Reveal>
+              <Reveal delay={0.05}>
+                <div className="space-y-8">
+                  {sessionKeys.slice(0, sessionIdx + 1).map((k, i) => (
+                    <PassageBlock key={`${k}-${i}`} passageKey={k} feelingLabel={pack.label}
+                      saved={isPassageSaved(k)} onToggleSave={toggleSavePassage} onShare={shareVerseCard}
+                      autoStart={i > 0} onComplete={i === sessionIdx ? onPassageComplete : undefined} />
+                  ))}
+                  <AnimatePresence>
+                    {chainWait && (
+                      <motion.div key="chain-sep" initial={{ opacity: 0, y: 14 }} animate={{ opacity: 1, y: 0 }} exit={{ opacity: 0 }} transition={{ duration: 0.7, ease: 'easeOut' }}
+                        className="text-center py-8">
+                        <motion.div animate={reduce ? {} : { scale: [1, 1.3, 1] }} transition={{ duration: 2.6, ease: 'easeInOut' }}
+                          className="w-16 h-16 mx-auto rounded-full flex items-center justify-center ring-2 ring-gold mb-4"
+                          style={{ background: 'radial-gradient(circle, rgba(201,162,75,.25) 0%, rgba(201,162,75,.04) 70%)' }}>
+                          <Heart size={24} className="text-gold" fill={GOLD} />
+                        </motion.div>
+                        <p className="font-display text-2xl text-gold-soft">لسه معاك…</p>
+                        <p className="text-cream/60 mt-2">المقطع اللي بعده جاي — خد نفس على مهلك</p>
+                      </motion.div>
+                    )}
+                  </AnimatePresence>
+                </div>
+              </Reveal>
 
               <Reveal delay={0.18}>
               <section className="rounded-3xl glass px-5 py-8 sm:px-8">
                 <h3 className="text-gold font-semibold mb-3 text-lg font-display">وحديث نبوي يطمّنك</h3>
-                <p className="font-quran text-xl sm:text-2xl text-cream" style={{ lineHeight: 2.1 }}>{feeling.hadith.text}</p>
-                <p className="text-sm text-cream/60 mt-3">{feeling.hadith.source}</p>
+                <p className="font-quran text-xl sm:text-2xl text-cream" style={{ lineHeight: 2.1 }}>{pack.hadith.text}</p>
+                <p className="text-sm text-cream/60 mt-3">{pack.hadith.source}</p>
               </section>
               </Reveal>
 
-              <Reveal delay={0.3}><DhikrCounter dhikr={feeling.dhikr} dua={feeling.dua} key={feeling.id} /></Reveal>
+              <Reveal delay={0.3}><DhikrCounter dhikr={pack.dhikr} dua={pack.dua} key={`${pack.kind || 'feeling'}-${pack.id}`} /></Reveal>
 
               <Reveal delay={0.42}>
               <section className="rounded-3xl glass px-5 py-8 sm:px-8 ring-1 ring-gold/40">
                 <h3 className="font-semibold mb-2 flex items-center gap-2 text-gold-soft font-display text-lg"><HandHeart size={20} /> خطوة صغيرة دلوقتي</h3>
-                <p className="text-lg text-cream/90" style={{ lineHeight: 2 }}>{feeling.action}</p>
+                <p className="text-lg text-cream/90" style={{ lineHeight: 2 }}>{pack.action}</p>
               </section>
               </Reveal>
 
               <AnimatePresence>
                 {showDeep && (
                   <motion.div initial={{ opacity: 0, y: 20 }} animate={{ opacity: 1, y: 0 }} transition={SCREEN_IN}>
-                    {feeling.deepPassageKey
-                      ? <PassageBlock passageKey={feeling.deepPassageKey} feelingLabel={feeling.label} saved={isPassageSaved(feeling.deepPassageKey)} onToggleSave={toggleSavePassage} onShare={shareVerseCard} showDeep />
-                      : <VerseBlock verseRef={feeling.deepRef} feelingLabel={feeling.label} saved={isSaved(feeling.deepRef)} onToggleSave={(v) => toggleSave(v, feeling.label)} onShare={shareVerseCard} showDeep />}
+                    {pack.deepPassageKey
+                      ? <PassageBlock passageKey={pack.deepPassageKey} feelingLabel={pack.label} saved={isPassageSaved(pack.deepPassageKey)} onToggleSave={toggleSavePassage} onShare={shareVerseCard} showDeep />
+                      : <VerseBlock verseRef={pack.deepRef} feelingLabel={pack.label} saved={isSaved(pack.deepRef)} onToggleSave={(v) => toggleSave(v, pack.label)} onShare={shareVerseCard} showDeep />}
                   </motion.div>
                 )}
               </AnimatePresence>
@@ -634,11 +824,14 @@ export default function App() {
                 </section>
               ) : (
                 <motion.section initial={{ opacity: 0 }} animate={{ opacity: 1 }} transition={{ duration: 0.6, ease: 'easeOut' }} className="text-center pt-2 pb-4 space-y-4">
-                  <p className="text-xl text-cream/85 flex items-center justify-center gap-2"><Check className="text-gold" /> اتسجل في دفتر مشاعرك — ربنا يطمّن قلبك دايماً</p>
-                  {checked === 'same' && !showDeep && (
-                    <button onClick={() => setShowDeep(true)} className="rounded-full px-6 py-3 bg-night-3 ring-1 ring-gold/50 text-gold-soft min-h-[52px]">ورّيني آية تانية أعمق</button>
-                  )}
-                  <div>
+                  <p className="text-xl text-cream/85 flex items-center justify-center gap-2"><Check className="text-gold" /> اتسجل في دفترك — ربنا يطمّن قلبك دايماً</p>
+                  <div className="flex flex-wrap justify-center gap-3">
+                    {pack.kind !== 'situation' && (
+                      <button onClick={anotherPassage} className="rounded-full px-6 py-3 bg-gold text-night font-bold min-h-[52px]">اسمع مقطع تاني</button>
+                    )}
+                    {checked === 'same' && !showDeep && (
+                      <button onClick={() => setShowDeep(true)} className="rounded-full px-6 py-3 bg-night-3 ring-1 ring-gold/50 text-gold-soft min-h-[52px]">ورّيني آية تانية أعمق</button>
+                    )}
                     <button onClick={goHome} className="inline-flex items-center gap-2 rounded-full px-7 py-4 bg-night-2 ring-1 ring-white/15 min-h-[56px]"><Home size={19} /> ارجع للبداية</button>
                   </div>
                 </motion.section>
@@ -655,13 +848,16 @@ export default function App() {
               ) : (
                 <div className="space-y-3">
                   {diary.map((e, i) => {
-                    const f = feelingOf(e.feelingId)
+                    // إدخالات قديمة من غير kind/intensity بتتعرض عادي (شعور، من غير شارة شدة)
+                    const sub = e.kind === 'situation' ? 'موقف حياة' : e.intensity && INTENSITIES[e.intensity] ? `الشدة: ${INTENSITIES[e.intensity].label}` : null
                     return (
                       <Reveal key={e.id} delay={i * 0.07}>
                       <div className="flex items-center gap-4 rounded-2xl glass px-5 py-4">
-                        <span className="w-3.5 h-3.5 rounded-full shrink-0" style={{ background: f?.color || GOLD }} />
+                        <span className="w-3.5 h-3.5 rounded-full shrink-0" style={{ background: packColorOf(e) }} />
                         <div className="flex-1 min-w-0">
-                          <p className="font-semibold text-lg font-display">{e.label}</p>
+                          <p className="font-semibold text-lg font-display flex flex-wrap items-center gap-2">{e.label}
+                            {sub && <span className="text-xs font-normal rounded-full bg-night-3 ring-1 ring-gold/30 text-gold-soft px-2.5 py-1">{sub}</span>}
+                          </p>
                           <p className="text-sm text-cream/55">{new Date(e.date).toLocaleDateString('ar-EG', { weekday: 'long', day: 'numeric', month: 'long' })} · {new Date(e.date).toLocaleTimeString('ar-EG', { hour: 'numeric', minute: '2-digit' })}</p>
                         </div>
                         <span className={`text-sm rounded-full px-3 py-1.5 shrink-0 ${e.helped === 'yes' ? 'bg-gold/20 text-gold-soft' : 'bg-night-3 text-cream/70'}`}>
