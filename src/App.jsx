@@ -1,0 +1,473 @@
+import { useEffect, useRef, useState } from 'react'
+import { motion, AnimatePresence, useReducedMotion } from 'framer-motion'
+import {
+  Waves, Shield, CloudRain, Moon, Compass, BatteryLow, HeartCrack, Flame,
+  Sprout, HeartHandshake, Undo2, Sun, Mic, Send, BookOpen, Bookmark,
+  BookmarkCheck, Share2, Volume2, Home, CalendarHeart, Type, Heart,
+  Sparkles, HandHeart, Check,
+} from 'lucide-react'
+import { FEELINGS, getVerse, matchFeeling } from './data/feelings'
+
+const ICONS = {
+  waves: Waves, shield: Shield, rain: CloudRain, moon: Moon, compass: Compass,
+  battery: BatteryLow, heartcrack: HeartCrack, flame: Flame, wheat: Sprout,
+  bandage: HeartHandshake, undo: Undo2, sun: Sun,
+}
+const GOLD = '#C9A24B'
+// انتقالات موحّدة بين كل الشاشات: هادية وبطيئة (دخول 0.8s / خروج 0.5s، easeOut دايماً)
+const SCREEN_IN = { duration: 0.8, ease: [0.22, 1, 0.36, 1] }
+const SCREEN_OUT = { duration: 0.5, ease: 'easeOut' }
+const load = (k, fb) => { try { const v = localStorage.getItem(k); return v ? JSON.parse(v) : fb } catch { return fb } }
+const save = (k, v) => { try { localStorage.setItem(k, JSON.stringify(v)) } catch {} }
+
+function Ornament({ className = '' }) {
+  const reduce = useReducedMotion()
+  return (
+    <motion.svg viewBox="0 0 100 100" className={className} aria-hidden="true" fill="none" stroke={GOLD}
+      animate={reduce ? undefined : { scale: [1, 1.05, 1] }}
+      transition={{ duration: 11, repeat: Infinity, ease: 'easeInOut' }}>
+      <g>
+        <rect x="28" y="28" width="44" height="44" strokeWidth="1.4" />
+        <rect x="28" y="28" width="44" height="44" strokeWidth="1.4" transform="rotate(45 50 50)" />
+        <circle cx="50" cy="50" r="10" strokeWidth="1.2" />
+        <circle cx="50" cy="50" r="46" strokeWidth="0.7" />
+      </g>
+    </motion.svg>
+  )
+}
+
+function VerseWords({ text, playKey }) {
+  const reduce = useReducedMotion()
+  const words = text.split(' ')
+  return (
+    <p key={playKey} className="font-quran text-gold-soft text-center" style={{ fontSize: 'clamp(1.7rem, 5.2vw, 2.9rem)', lineHeight: 2.2 }} dir="rtl">
+      {words.map((w, i) => (
+        <motion.span key={i} initial={{ opacity: reduce ? 1 : 0, y: reduce ? 0 : 6 }} animate={{ opacity: 1, y: 0 }}
+          transition={{ delay: reduce ? 0 : 0.25 + i * 0.12, duration: 0.55, ease: 'easeOut' }} className="inline-block mx-1">
+          {w}
+        </motion.span>
+      ))}
+    </p>
+  )
+}
+
+function VerseBlock({ verseRef, feelingLabel, saved, onToggleSave, onShare, showDeep = false }) {
+  const v = getVerse(verseRef)
+  const [playKey, setPlayKey] = useState(0)
+  const [playing, setPlaying] = useState(false)
+  const [shared, setShared] = useState(false)
+  const shareTimer = useRef(null)
+  if (!v) return null
+  const doShare = () => {
+    onShare(v, feelingLabel)
+    setShared(true)
+    clearTimeout(shareTimer.current)
+    shareTimer.current = setTimeout(() => setShared(false), 3000)
+  }
+  return (
+    <section className="relative rounded-3xl bg-night-2/80 ring-1 ring-white/10 px-5 py-10 sm:px-10 sm:py-12 overflow-hidden"
+      style={{
+        transition: 'box-shadow 1.1s ease',
+        boxShadow: playing
+          ? '0 0 55px rgba(201,162,75,.30), 0 0 130px rgba(201,162,75,.13), inset 0 0 0 1px rgba(201,162,75,.5)'
+          : '0 0 0 rgba(201,162,75,0), inset 0 0 0 1px rgba(255,255,255,.10)',
+      }}>
+      <div className="absolute inset-0 pointer-events-none" aria-hidden="true"
+        style={{ background: 'radial-gradient(ellipse 90% 55% at 50% 30%, rgba(201,162,75,.20) 0%, transparent 70%)', opacity: playing ? 1 : 0, transition: 'opacity 1.1s ease' }} />
+      <Ornament className="absolute -top-10 -left-10 w-40 h-40 opacity-[0.07] pointer-events-none" />
+      <Ornament className="absolute -bottom-12 -right-12 w-48 h-48 opacity-[0.06] pointer-events-none" />
+      <div className="relative">
+        <p className="text-center text-gold mb-6">{showDeep ? 'وآية تانية أعمق ليك…' : 'آية من ربنا ليك دلوقتي'}</p>
+        <div style={{ filter: playing ? 'drop-shadow(0 0 16px rgba(201,162,75,.35))' : 'drop-shadow(0 0 0 rgba(201,162,75,0))', transition: 'filter 1.1s ease' }}>
+          <VerseWords text={v.text} playKey={playKey} />
+        </div>
+        <p className="text-center mt-7 text-cream/85 font-quran text-xl" style={{ lineHeight: 1.9 }}>{v.surahName} · الآية {v.ayah}</p>
+        <div className="mt-7 rounded-2xl bg-night/60 p-3">
+          <audio controls src={v.audio} preload="none" aria-label="اسمع تلاوة الآية بصوت الشيخ مشاري راشد العفاسي"
+            onPlay={() => setPlaying(true)} onPause={() => setPlaying(false)} onEnded={() => setPlaying(false)} />
+          <p className="text-center text-sm text-cream/60 mt-2">تلاوة: مشاري راشد العفاسي</p>
+        </div>
+        <div className="mt-8">
+          <h3 className="text-gold font-semibold mb-2 flex items-center gap-2"><BookOpen size={19} /> معناها ببساطة</h3>
+          <p className="text-cream/90 text-lg" style={{ lineHeight: 2 }}>{v.tafsir}</p>
+          <p className="text-sm text-cream/60 mt-2">المصدر: التفسير الميسّر — مجمع الملك فهد لطباعة المصحف الشريف</p>
+        </div>
+        <div className="mt-8 flex flex-wrap gap-3 justify-center">
+          <motion.button whileTap={{ scale: 0.95 }} onClick={() => onToggleSave(v)} className="flex items-center gap-2 rounded-full px-5 py-3 bg-night-3 ring-1 ring-white/15 hover:ring-gold/60 transition min-h-[52px]" aria-live="polite">
+            <motion.span key={saved ? 'saved' : 'unsaved'} initial={{ scale: 0.5, rotate: -14, opacity: 0 }} animate={{ scale: 1, rotate: 0, opacity: 1 }} transition={{ duration: 0.45, ease: 'easeOut' }} className="flex">
+              {saved ? <BookmarkCheck size={19} className="text-gold" /> : <Bookmark size={19} />}
+            </motion.span>
+            {saved ? 'محفوظة في «آيات طمّنتني»' : 'احفظها في «آيات طمّنتني»'}
+          </motion.button>
+          <motion.button whileTap={{ scale: 0.95 }} onClick={doShare} className={`flex items-center gap-2 rounded-full px-5 py-3 ring-1 transition min-h-[52px] ${shared ? 'bg-gold/20 ring-gold/70 text-gold-soft' : 'bg-night-3 ring-white/15 hover:ring-gold/60'}`} aria-live="polite">
+            {shared ? <Check size={19} className="text-gold" /> : <Share2 size={19} />}
+            {shared ? 'اتنزّلت — ابعتها لحد يطمّن' : 'نزّلها كارت وابعته لحد'}
+          </motion.button>
+          <motion.button whileTap={{ scale: 0.95 }} onClick={() => setPlayKey(k => k + 1)} className="flex items-center gap-2 rounded-full px-5 py-3 bg-night-3 ring-1 ring-white/15 hover:ring-gold/60 transition min-h-[52px]">
+            <Sparkles size={19} /> الآية كلمة كلمة تاني
+          </motion.button>
+        </div>
+      </div>
+    </section>
+  )
+}
+
+function DhikrCounter({ dhikr, dua }) {
+  const reduce = useReducedMotion()
+  const [count, setCount] = useState(0)
+  const target = 33
+  const done = count >= target
+  return (
+    <section className="rounded-3xl bg-night-2/80 ring-1 ring-white/10 px-5 py-8 text-center">
+      <h3 className="text-gold font-semibold mb-3">ادعِ بيها دلوقتي</h3>
+      <p className="font-quran text-xl sm:text-2xl text-cream" style={{ lineHeight: 2.1 }}>{dua.text}</p>
+      <p className="text-sm text-cream/60 mt-3">{dua.source}</p>
+      <div className="my-6 h-px bg-white/8" />
+      <p className="text-cream/70 mb-2">وبعدها ردّد الذكر ده على مهلك:</p>
+      <p className="font-quran text-2xl sm:text-3xl text-gold-soft" style={{ lineHeight: 2 }}>{dhikr}</p>
+      <motion.button onClick={() => setCount(c => (c >= target ? 0 : c + 1))}
+        whileTap={reduce ? undefined : { scale: 0.93 }}
+        animate={done && !reduce
+          ? { boxShadow: ['0 0 34px rgba(201,162,75,.35)', '0 0 60px rgba(201,162,75,.55)', '0 0 34px rgba(201,162,75,.35)'] }
+          : { boxShadow: '0 0 0px rgba(201,162,75,0)' }}
+        transition={done && !reduce ? { duration: 2.8, repeat: Infinity, ease: 'easeInOut' } : { duration: 0.6, ease: 'easeOut' }}
+        className="relative mt-5 w-36 h-36 rounded-full mx-auto flex flex-col items-center justify-center bg-night-3 ring-2 ring-gold"
+        style={done && reduce ? { boxShadow: '0 0 44px rgba(201,162,75,.45)' } : undefined} aria-label="زوّد عدّاد الذكر">
+        {count > 0 && !done && (
+          <motion.span key={count} aria-hidden="true" className="absolute inset-0 rounded-full ring-2 ring-gold/60 pointer-events-none"
+            initial={{ opacity: reduce ? 0 : 0.7, scale: 1 }} animate={{ opacity: 0, scale: reduce ? 1 : 1.28 }} transition={{ duration: 0.7, ease: 'easeOut' }} />
+        )}
+        {done && (
+          <motion.span initial={{ scale: reduce ? 1 : 0, opacity: 0 }} animate={{ scale: 1, opacity: 1 }} transition={{ duration: 0.5, ease: 'easeOut' }} className="flex mb-1">
+            <Check size={22} className="text-gold" />
+          </motion.span>
+        )}
+        <motion.span key={count} initial={{ scale: reduce ? 1 : 1.16 }} animate={{ scale: 1 }} transition={{ duration: 0.35, ease: 'easeOut' }} className="text-4xl font-bold text-gold-soft leading-none">{count}</motion.span>
+        <span className="text-sm text-cream/60 mt-1 px-3">{done ? 'تقبّل الله — دوس تبدأ من جديد' : `من ${target} · دوس مع كل مرة`}</span>
+      </motion.button>
+      <div className="mt-5 h-2 rounded-full bg-night overflow-hidden max-w-xs mx-auto">
+        <motion.div className="h-full bg-gold" animate={{ width: `${Math.min(100, (count / target) * 100)}%` }} transition={{ duration: 0.45, ease: 'easeOut' }} />
+      </div>
+    </section>
+  )
+}
+
+function shareVerseCard(verse, feelingLabel) {
+  const canvas = document.createElement('canvas')
+  canvas.width = 1080; canvas.height = 1350
+  const ctx = canvas.getContext('2d')
+  ctx.fillStyle = '#0B1426'; ctx.fillRect(0, 0, 1080, 1350)
+  ctx.strokeStyle = GOLD; ctx.lineWidth = 3; ctx.strokeRect(36, 36, 1008, 1278)
+  ctx.lineWidth = 1; ctx.strokeRect(56, 56, 968, 1238)
+  ctx.save(); ctx.translate(540, 190); ctx.strokeStyle = GOLD; ctx.globalAlpha = 0.8; ctx.lineWidth = 3
+  for (const r of [0, Math.PI / 4]) { ctx.save(); ctx.rotate(r); ctx.strokeRect(-52, -52, 104, 104); ctx.restore() }
+  ctx.beginPath(); ctx.arc(0, 0, 20, 0, Math.PI * 2); ctx.stroke(); ctx.restore(); ctx.globalAlpha = 1
+  ctx.fillStyle = '#F5EFE0'; ctx.textAlign = 'center'
+  ctx.font = '34px "IBM Plex Sans Arabic", sans-serif'
+  ctx.fillText(feelingLabel ? `للي حاسس إنه ${feelingLabel}…` : 'آية تطمّن قلبك', 540, 330)
+  const words = verse.text.split(' ')
+  ctx.fillStyle = '#E3C98A'
+  let size = 68
+  const wrap = (fs) => {
+    ctx.font = `${fs}px "Amiri Quran", serif`
+    const lines = []; let line = ''
+    for (const w of words) { const t = line ? line + ' ' + w : w; if (ctx.measureText(t).width > 880 && line) { lines.push(line); line = w } else line = t }
+    if (line) lines.push(line); return lines
+  }
+  let lines = wrap(size)
+  while (lines.length > 7 && size > 40) { size -= 6; lines = wrap(size) }
+  lines.forEach((l, i) => ctx.fillText(l, 540, 480 + i * (size * 1.9)))
+  const yEnd = 480 + lines.length * (size * 1.9)
+  ctx.fillStyle = '#F5EFE0'; ctx.font = '40px "Amiri Quran", serif'
+  ctx.fillText(`${verse.surahName} · الآية ${verse.ayah}`, 540, Math.min(yEnd + 40, 1080))
+  ctx.fillStyle = GOLD; ctx.font = 'bold 46px "IBM Plex Sans Arabic", sans-serif'
+  ctx.fillText('قلبك عامل ايه؟', 540, 1200)
+  ctx.fillStyle = 'rgba(245,239,224,.6)'; ctx.font = '28px "IBM Plex Sans Arabic", sans-serif'
+  ctx.fillText('قُلّنا حاسس بإيه… وخُد اللي يطمّن قلبك', 540, 1255)
+  const a = document.createElement('a')
+  a.download = 'qalbik-verse.png'; a.href = canvas.toDataURL('image/png'); a.click()
+}
+
+function FeelingCard({ f, i, onPick, reduce }) {
+  const [hov, setHov] = useState(false)
+  const Icon = ICONS[f.icon] || Heart
+  return (
+    <motion.button onClick={() => onPick(f)}
+      initial={{ opacity: 0, y: reduce ? 0 : 18 }} animate={{ opacity: 1, y: 0 }}
+      transition={{ delay: reduce ? 0 : i * 0.06, duration: 0.6, ease: 'easeOut' }}
+      whileHover={reduce ? undefined : { y: -4 }} whileTap={{ scale: 0.97 }}
+      onHoverStart={() => setHov(true)} onHoverEnd={() => setHov(false)}
+      onFocus={() => setHov(true)} onBlur={() => setHov(false)}
+      className="rounded-3xl bg-night-2/80 px-4 py-6 flex flex-col items-center gap-3 h-[178px] sm:h-[176px] justify-center"
+      style={{
+        transition: 'box-shadow .45s ease',
+        boxShadow: hov
+          ? `inset 0 0 0 2px ${f.color}, 0 16px 34px -16px ${f.color}80`
+          : 'inset 0 0 0 1px rgba(255,255,255,.10), 0 0 0 rgba(0,0,0,0)',
+      }}>
+      <span className="w-14 h-14 rounded-full flex items-center justify-center shrink-0"
+        style={{ background: `${f.color}${hov ? '40' : '26'}`, color: f.color, transition: 'background .45s ease' }}>
+        <Icon size={30} strokeWidth={1.7} />
+      </span>
+      <span className="text-lg sm:text-xl font-semibold px-1" style={{ lineHeight: 1.6 }}>{f.label}</span>
+    </motion.button>
+  )
+}
+
+export default function App() {
+  const reduce = useReducedMotion()
+  const [screen, setScreen] = useState('home')
+  const [feeling, setFeeling] = useState(null)
+  const [sentence, setSentence] = useState('')
+  const [noMatch, setNoMatch] = useState(false)
+  const [listening, setListening] = useState(false)
+  const [checked, setChecked] = useState(null)
+  const [showDeep, setShowDeep] = useState(false)
+  const [diary, setDiary] = useState(() => load('qalbik.diary', []))
+  const [savedVerses, setSavedVerses] = useState(() => load('qalbik.saved', []))
+  const [large, setLarge] = useState(() => load('qalbik.large', false))
+
+  useEffect(() => { save('qalbik.diary', diary) }, [diary])
+  useEffect(() => { save('qalbik.saved', savedVerses) }, [savedVerses])
+  useEffect(() => {
+    save('qalbik.large', large)
+    document.documentElement.style.fontSize = large ? '20px' : '16px'
+    return () => { document.documentElement.style.fontSize = '16px' }
+  }, [large])
+
+  const pick = (f) => { setFeeling(f); setChecked(null); setShowDeep(false); setNoMatch(false); setScreen('breathe') }
+
+  useEffect(() => {
+    if (screen !== 'breathe') return
+    const t = setTimeout(() => setScreen('pack'), reduce ? 600 : 4200)
+    return () => clearTimeout(t)
+  }, [screen, reduce])
+
+  const submitSentence = () => { const f = matchFeeling(sentence); if (f) pick(f); else setNoMatch(true) }
+
+  const startVoice = () => {
+    const SR = window.SpeechRecognition || window.webkitSpeechRecognition
+    if (!SR) { alert('المتصفح ده مش بيدعم الإدخال بالصوت — اكتب جملة أو اختار شعورك من الكروت'); return }
+    const rec = new SR()
+    rec.lang = 'ar-EG'; rec.interimResults = false
+    rec.onresult = (e) => {
+      const text = e.results[0][0].transcript
+      setSentence(text); setListening(false)
+      const f = matchFeeling(text); if (f) pick(f); else setNoMatch(true)
+    }
+    rec.onerror = () => setListening(false)
+    rec.onend = () => setListening(false)
+    setListening(true); rec.start()
+  }
+
+  const speak = (pack) => {
+    try {
+      const main = getVerse(pack.mainRef)
+      const u = new SpeechSynthesisUtterance(`معنى الآية: ${main.tafsir}. وحديث نبوي: ${pack.hadith.text}. والدعاء: ${pack.dua.text}`)
+      u.lang = 'ar-EG'; u.rate = 0.92
+      speechSynthesis.cancel(); speechSynthesis.speak(u)
+    } catch {}
+  }
+
+  const answerCheck = (ans) => {
+    setChecked(ans)
+    if (ans === 'worse') setShowDeep(true)
+    setDiary(d => [{ id: Date.now(), date: new Date().toISOString(), feelingId: feeling.id, label: feeling.label, helped: ans }, ...d].slice(0, 120))
+  }
+
+  const isSaved = (ref) => savedVerses.some(s => s.ref === ref)
+  const toggleSave = (v, label) => setSavedVerses(s => isSaved(v.ref) ? s.filter(x => x.ref !== v.ref) : [{ ref: v.ref, label, date: new Date().toISOString() }, ...s])
+  const goHome = () => { try { speechSynthesis.cancel() } catch {}; setScreen('home'); setFeeling(null); setSentence(''); setNoMatch(false); window.scrollTo({ top: 0 }) }
+  const feelingOf = (id) => FEELINGS.find(f => f.id === id)
+
+  return (
+    <div className="min-h-screen relative overflow-x-hidden text-cream" style={{ background: 'radial-gradient(1200px 700px at 50% -10%, #16263F 0%, #0B1426 55%)', fontFamily: 'var(--font-ui)' }}>
+      <Ornament className="fixed top-24 -right-16 w-64 h-64 opacity-[0.05] pointer-events-none" />
+      <Ornament className="fixed bottom-10 -left-20 w-80 h-80 opacity-[0.04] pointer-events-none" />
+
+      <header className="relative z-10 max-w-5xl mx-auto flex flex-wrap items-center justify-between gap-2 px-4 py-4">
+        <button onClick={goHome} className="flex items-center gap-2 text-gold font-bold text-lg min-h-[48px]">
+          <Heart size={22} fill={GOLD} className="text-gold" /> قلبك عامل ايه؟
+        </button>
+        <div className="flex items-center gap-2">
+          <button onClick={() => setLarge(l => !l)} className={`flex items-center gap-1.5 rounded-full px-4 py-2.5 ring-1 transition min-h-[48px] ${large ? 'bg-gold text-night font-bold' : 'bg-night-2 ring-white/15'}`} aria-pressed={large} aria-label="خط كبير واستماع">
+            <Type size={18} /> <span className="hidden sm:inline">خط كبير واستماع</span>
+          </button>
+          <button onClick={() => setScreen('saved')} className="rounded-full bg-night-2 ring-1 ring-white/15 min-h-[48px] min-w-[48px] flex items-center justify-center" aria-label="آيات طمّنتني">
+            <Bookmark size={19} className={savedVerses.length ? 'text-gold' : ''} />
+          </button>
+          <button onClick={() => setScreen('diary')} className="rounded-full bg-night-2 ring-1 ring-white/15 min-h-[48px] min-w-[48px] flex items-center justify-center" aria-label="دفتر مشاعري">
+            <CalendarHeart size={19} />
+          </button>
+        </div>
+      </header>
+
+      <main className="relative z-10 max-w-5xl mx-auto px-4 pb-24">
+        <AnimatePresence mode="wait">
+
+          {screen === 'home' && (
+            <motion.div key="home" initial={{ opacity: 0, y: 18 }} animate={{ opacity: 1, y: 0 }} exit={{ opacity: 0, y: -12, transition: SCREEN_OUT }} transition={SCREEN_IN}>
+              <div className="text-center pt-8 sm:pt-14 pb-10">
+                <Ornament className="w-20 h-20 mx-auto mb-6 opacity-70" />
+                <h1 className="font-bold" style={{ fontSize: 'clamp(2.4rem, 7vw, 4.2rem)', lineHeight: 1.4 }}>قلبك عامل ايه؟</h1>
+                <p className="mt-4 text-xl sm:text-2xl text-cream/75" style={{ lineHeight: 1.9 }}>قُلّنا حاسس بإيه… وخُد اللي يطمّن قلبك من القرآن والسنة</p>
+              </div>
+
+              <div className="grid grid-cols-2 sm:grid-cols-3 gap-3 sm:gap-4">
+                {FEELINGS.map((f, i) => (
+                  <FeelingCard key={f.id} f={f} i={i} onPick={pick} reduce={reduce} />
+                ))}
+              </div>
+
+              <div className="mt-10 max-w-3xl mx-auto rounded-3xl bg-night-2/70 ring-1 ring-white/10 p-5 sm:p-6">
+                <p className="text-center text-cream/80 mb-4 text-lg">أو قُلّنا بجملة واحدة… بصوتك أو بالكتابة</p>
+                <div className="flex flex-col sm:flex-row gap-3">
+                  <input value={sentence} onChange={e => setSentence(e.target.value)} onKeyDown={e => e.key === 'Enter' && submitSentence()}
+                    placeholder="مثال: أنا خايف من الامتحان ومش عارف أنام" className="flex-1 rounded-2xl bg-night px-4 py-4 text-lg outline-none ring-1 ring-white/10 focus:ring-gold/60 placeholder:text-cream/35 min-h-[56px]" aria-label="اكتب حاسس بإيه" />
+                  <div className="flex gap-3">
+                    <button onClick={startVoice} className={`flex items-center gap-2 rounded-2xl px-5 py-4 font-semibold min-h-[56px] ${listening ? 'bg-red-900 animate-pulse' : 'bg-night-3 ring-1 ring-white/15'}`}>
+                      <Mic size={20} /> {listening ? 'بسمعك…' : 'قول بصوتك'}
+                    </button>
+                    <button onClick={submitSentence} className="flex items-center gap-2 rounded-2xl px-5 py-4 font-bold min-h-[56px] bg-gold text-night">
+                      <Send size={19} className="-scale-x-100" /> طمّني
+                    </button>
+                  </div>
+                </div>
+                {noMatch && <p className="mt-4 text-center text-gold-soft">سمعتك، ومش متأكد من شعورك بالظبط — اختار أقرب كارت من فوق وهو هيوصّلك للي يطمّنك.</p>}
+              </div>
+
+              <p className="mt-10 text-center text-cream/55 text-sm max-w-xl mx-auto" style={{ lineHeight: 2 }}>
+                كل آية هنا من المصحف بالرسم العثماني والتشكيل الكامل، وكل حديث بمصدره ودرجته — والمحتوى معدّ ومراجع، مش متولّد تلقائياً.
+                ولو شعورك تقيل ومستمر من فترة، الكلام مع حد بتثق فيه أو مختص خطوة مهمة جنب اللي هنا.
+              </p>
+            </motion.div>
+          )}
+
+          {screen === 'breathe' && feeling && (
+            <motion.div key="breathe" className="min-h-[70vh] flex flex-col items-center justify-center text-center relative"
+              initial={{ opacity: 0 }} animate={{ opacity: 1 }} exit={{ opacity: 0, transition: SCREEN_OUT }} transition={SCREEN_IN}>
+              <motion.div animate={reduce ? {} : { opacity: [0.25, 0.7, 0.25] }} transition={{ duration: 4, ease: 'easeInOut' }}
+                className="absolute inset-0 pointer-events-none rounded-full blur-3xl" style={{ background: `radial-gradient(circle at center, ${feeling.color}33 0%, rgba(201,162,75,.12) 45%, transparent 70%)` }} />
+              <p className="relative text-2xl text-cream/85 mb-3">سمعتك… انت حاسس إنك <span style={{ color: feeling.color }} className="font-bold">{feeling.label}</span></p>
+              <p className="relative text-cream/60 mb-10">خد نفس على مهلك…</p>
+              <motion.div animate={reduce ? {} : { scale: [1, 1.35, 1] }} transition={{ duration: 4, ease: 'easeInOut' }}
+                className="relative w-44 h-44 rounded-full flex items-center justify-center ring-2 ring-gold"
+                style={{ background: 'radial-gradient(circle, rgba(201,162,75,.28) 0%, rgba(201,162,75,.05) 70%)' }}>
+                <Heart size={40} className="text-gold" fill={GOLD} />
+              </motion.div>
+              <button onClick={() => setScreen('pack')} className="relative mt-12 rounded-full px-6 py-3 bg-night-2 ring-1 ring-white/15 min-h-[52px]">أنا جاهز، ورّيني اللي يطمّني</button>
+            </motion.div>
+          )}
+
+          {screen === 'pack' && feeling && (
+            <motion.div key="pack" initial={{ opacity: 0, y: 18 }} animate={{ opacity: 1, y: 0 }} exit={{ opacity: 0, transition: SCREEN_OUT }} transition={SCREEN_IN} className="pt-6 space-y-8 max-w-3xl mx-auto">
+              <div className="text-center">
+                <p className="text-xl text-cream/80">للي حاسس إنه <span className="font-bold" style={{ color: feeling.color }}>{feeling.label}</span>… ربنا بيقولك:</p>
+                {large && (
+                  <button onClick={() => speak(feeling)} className="mt-4 inline-flex items-center gap-2 rounded-full px-5 py-3 bg-night-3 ring-1 ring-gold/50 text-gold-soft min-h-[52px]">
+                    <Volume2 size={20} /> اسمع المعنى والحديث والدعاء بصوت عالي
+                  </button>
+                )}
+              </div>
+
+              <VerseBlock verseRef={feeling.mainRef} feelingLabel={feeling.label} saved={isSaved(feeling.mainRef)} onToggleSave={(v) => toggleSave(v, feeling.label)} onShare={shareVerseCard} />
+
+              <section className="rounded-3xl bg-night-2/80 ring-1 ring-white/10 px-5 py-8 sm:px-8">
+                <h3 className="text-gold font-semibold mb-3 text-lg">وحديث نبوي يطمّنك</h3>
+                <p className="font-quran text-xl sm:text-2xl text-cream" style={{ lineHeight: 2.1 }}>{feeling.hadith.text}</p>
+                <p className="text-sm text-cream/60 mt-3">{feeling.hadith.source}</p>
+              </section>
+
+              <DhikrCounter dhikr={feeling.dhikr} dua={feeling.dua} key={feeling.id} />
+
+              <section className="rounded-3xl px-5 py-8 sm:px-8 ring-1 ring-gold/40 bg-night-2/60">
+                <h3 className="font-semibold mb-2 flex items-center gap-2 text-gold-soft"><HandHeart size={20} /> خطوة صغيرة دلوقتي</h3>
+                <p className="text-lg text-cream/90" style={{ lineHeight: 2 }}>{feeling.action}</p>
+              </section>
+
+              <AnimatePresence>
+                {showDeep && (
+                  <motion.div initial={{ opacity: 0, y: 20 }} animate={{ opacity: 1, y: 0 }} transition={SCREEN_IN}>
+                    <VerseBlock verseRef={feeling.deepRef} feelingLabel={feeling.label} saved={isSaved(feeling.deepRef)} onToggleSave={(v) => toggleSave(v, feeling.label)} onShare={shareVerseCard} showDeep />
+                  </motion.div>
+                )}
+              </AnimatePresence>
+
+              {!checked ? (
+                <section className="text-center pt-2 pb-4">
+                  <p className="text-2xl font-bold mb-5">حاسس أحسن؟</p>
+                  <div className="flex flex-wrap justify-center gap-3">
+                    <button onClick={() => answerCheck('yes')} className="rounded-full px-7 py-4 font-bold bg-gold text-night min-h-[56px]">أيوه، الحمد لله</button>
+                    <button onClick={() => answerCheck('same')} className="rounded-full px-7 py-4 bg-night-3 ring-1 ring-white/15 min-h-[56px]">زي ما أنا</button>
+                    <button onClick={() => answerCheck('worse')} className="rounded-full px-7 py-4 bg-night-3 ring-1 ring-white/15 min-h-[56px]">لسه تقيل عليّا</button>
+                  </div>
+                </section>
+              ) : (
+                <motion.section initial={{ opacity: 0 }} animate={{ opacity: 1 }} transition={{ duration: 0.6, ease: 'easeOut' }} className="text-center pt-2 pb-4 space-y-4">
+                  <p className="text-xl text-cream/85 flex items-center justify-center gap-2"><Check className="text-gold" /> اتسجل في دفتر مشاعرك — ربنا يطمّن قلبك دايماً</p>
+                  {checked === 'same' && !showDeep && (
+                    <button onClick={() => setShowDeep(true)} className="rounded-full px-6 py-3 bg-night-3 ring-1 ring-gold/50 text-gold-soft min-h-[52px]">ورّيني آية تانية أعمق</button>
+                  )}
+                  <div>
+                    <button onClick={goHome} className="inline-flex items-center gap-2 rounded-full px-7 py-4 bg-night-2 ring-1 ring-white/15 min-h-[56px]"><Home size={19} /> ارجع للبداية</button>
+                  </div>
+                </motion.section>
+              )}
+            </motion.div>
+          )}
+
+          {screen === 'diary' && (
+            <motion.div key="diary" initial={{ opacity: 0, y: 18 }} animate={{ opacity: 1, y: 0 }} exit={{ opacity: 0, transition: SCREEN_OUT }} transition={SCREEN_IN} className="pt-8 max-w-3xl mx-auto">
+              <h2 className="text-3xl font-bold text-center mb-2">دفتر مشاعري</h2>
+              <p className="text-center text-cream/60 mb-8">محفوظ على جهازك بس — محدش بيشوفه غيرك</p>
+              {diary.length === 0 ? (
+                <p className="text-center text-cream/60 py-16">لسه فاضي… أول ما تعدّي بحزمة طمأنينة وتجاوب «حاسس أحسن؟» هتلاقي يومك متسجل هنا.</p>
+              ) : (
+                <div className="space-y-3">
+                  {diary.map(e => {
+                    const f = feelingOf(e.feelingId)
+                    return (
+                      <div key={e.id} className="flex items-center gap-4 rounded-2xl bg-night-2/80 ring-1 ring-white/10 px-5 py-4">
+                        <span className="w-3.5 h-3.5 rounded-full shrink-0" style={{ background: f?.color || GOLD }} />
+                        <div className="flex-1 min-w-0">
+                          <p className="font-semibold text-lg">{e.label}</p>
+                          <p className="text-sm text-cream/55">{new Date(e.date).toLocaleDateString('ar-EG', { weekday: 'long', day: 'numeric', month: 'long' })} · {new Date(e.date).toLocaleTimeString('ar-EG', { hour: 'numeric', minute: '2-digit' })}</p>
+                        </div>
+                        <span className={`text-sm rounded-full px-3 py-1.5 shrink-0 ${e.helped === 'yes' ? 'bg-gold/20 text-gold-soft' : 'bg-night-3 text-cream/70'}`}>
+                          {e.helped === 'yes' ? 'ارتحت' : e.helped === 'same' ? 'زي ما أنا' : 'كان تقيل'}
+                        </span>
+                      </div>
+                    )
+                  })}
+                </div>
+              )}
+              <div className="text-center mt-10"><button onClick={goHome} className="rounded-full px-7 py-4 bg-night-2 ring-1 ring-white/15 min-h-[56px]">ارجع للبداية</button></div>
+            </motion.div>
+          )}
+
+          {screen === 'saved' && (
+            <motion.div key="saved" initial={{ opacity: 0, y: 18 }} animate={{ opacity: 1, y: 0 }} exit={{ opacity: 0, transition: SCREEN_OUT }} transition={SCREEN_IN} className="pt-8 max-w-3xl mx-auto">
+              <h2 className="text-3xl font-bold text-center mb-2">آيات طمّنتني</h2>
+              <p className="text-center text-cream/60 mb-8">آياتك اللي ريّحتك — ارجعلها في أي وقت</p>
+              {savedVerses.length === 0 ? (
+                <p className="text-center text-cream/60 py-16">لسه مفيش آيات محفوظة… من أي حزمة طمأنينة دوس «احفظها في آيات طمّنتني».</p>
+              ) : (
+                <div className="space-y-8">
+                  {savedVerses.map(s => getVerse(s.ref) ? (
+                    <VerseBlock key={s.ref} verseRef={s.ref} feelingLabel={s.label} saved onToggleSave={(vv) => toggleSave(vv, s.label)} onShare={shareVerseCard} />
+                  ) : null)}
+                </div>
+              )}
+              <div className="text-center mt-10"><button onClick={goHome} className="rounded-full px-7 py-4 bg-night-2 ring-1 ring-white/15 min-h-[56px]">ارجع للبداية</button></div>
+            </motion.div>
+          )}
+
+        </AnimatePresence>
+      </main>
+
+      <footer className="relative z-10 border-t border-white/5 py-6 text-center text-sm text-cream/50 px-4" style={{ lineHeight: 2 }}>
+        قلبك عامل ايه؟ — نصوص القرآن من المصحف الإلكتروني (alquran.cloud · الرسم العثماني)، التفسير: التفسير الميسّر، التلاوة: مشاري راشد العفاسي، والأحاديث بمصادرها المذكورة مع كل حديث.
+      </footer>
+    </div>
+  )
+}

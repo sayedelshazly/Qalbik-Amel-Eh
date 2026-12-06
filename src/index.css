@@ -1,0 +1,34 @@
+@import "tailwindcss";
+
+@theme {
+  --color-night: #0B1426;
+  --color-night-2: #101E38;
+  --color-night-3: #16263F;
+  --color-gold: #C9A24B;
+  --color-gold-soft: #E3C98A;
+  --color-cream: #F5EFE0;
+  --font-ui: "IBM Plex Sans Arabic", system-ui, sans-serif;
+  --font-quran: "Amiri Quran", serif;
+}
+
+html { scroll-behavior: smooth; }
+body {
+  background: var(--color-night);
+  color: var(--color-cream);
+  font-family: var(--font-ui);
+  -webkit-font-smoothing: antialiased;
+  margin: 0;
+  overflow-x: clip;
+}
+.font-quran { font-family: var(--font-quran); }
+::selection { background: rgba(201,162,75,.35); }
+audio { width: 100%; min-height: 48px; }
+
+@media (prefers-reduced-motion: reduce) {
+  html { scroll-behavior: auto; }
+  *, *::before, *::after {
+    animation-duration: 0.01ms !important;
+    animation-iteration-count: 1 !important;
+    transition-duration: 0.01ms !important;
+  }
+}
