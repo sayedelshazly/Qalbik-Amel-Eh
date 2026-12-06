@@ -4,9 +4,12 @@ import {
   Waves, Shield, CloudRain, Moon, Compass, BatteryLow, HeartCrack, Flame,
   Sprout, HeartHandshake, Undo2, Sun, Mic, Send, BookOpen, Bookmark,
   BookmarkCheck, Share2, Volume2, Home, CalendarHeart, Type, Heart,
-  Sparkles, HandHeart, Check,
+  Sparkles, HandHeart, Check, Play, Pause, RotateCcw, ChevronDown,
 } from 'lucide-react'
-import { FEELINGS, getVerse, matchFeeling } from './data/feelings'
+import { FEELINGS, getVerse, getPassage, matchFeeling } from './data/feelings'
+
+const AR_DIGITS = '٠١٢٣٤٥٦٧٨٩'
+const toAr = (n) => String(n).replace(/\d/g, (d) => AR_DIGITS[d])
 
 const ICONS = {
   waves: Waves, shield: Shield, rain: CloudRain, moon: Moon, compass: Compass,
@@ -36,18 +39,26 @@ function Ornament({ className = '' }) {
   )
 }
 
-function VerseWords({ text, playKey }) {
+function VerseWords({ text, playKey, duration }) {
   const reduce = useReducedMotion()
   const words = text.split(' ')
+  // لما نعرف مدة تلاوة الآية، الكلمات بتتوزع على مدتها عشان الكشف يمشي مع صوت القارئ
+  const delayFor = (i) => (duration ? (i * (duration * 0.92)) / words.length : 0.25 + i * 0.12)
   return (
     <p key={playKey} className="font-quran text-gold-soft text-center" style={{ fontSize: 'clamp(1.7rem, 5.2vw, 2.9rem)', lineHeight: 2.2 }} dir="rtl">
       {words.map((w, i) => (
         <motion.span key={i} initial={{ opacity: reduce ? 1 : 0, y: reduce ? 0 : 6 }} animate={{ opacity: 1, y: 0 }}
-          transition={{ delay: reduce ? 0 : 0.25 + i * 0.12, duration: 0.55, ease: 'easeOut' }} className="inline-block mx-1">
+          transition={{ delay: reduce ? 0 : delayFor(i), duration: 0.55, ease: 'easeOut' }} className="inline-block mx-1">
           {w}
         </motion.span>
       ))}
     </p>
+  )
+}
+
+function AyahText({ text }) {
+  return (
+    <p className="font-quran text-gold-soft text-center" style={{ fontSize: 'clamp(1.7rem, 5.2vw, 2.9rem)', lineHeight: 2.2 }} dir="rtl">{text}</p>
   )
 }
 
@@ -105,6 +116,168 @@ function VerseBlock({ verseRef, feelingLabel, saved, onToggleSave, onShare, show
           </motion.button>
           <motion.button whileTap={{ scale: 0.95 }} onClick={() => setPlayKey(k => k + 1)} className="flex items-center gap-2 rounded-full px-5 py-3 bg-night-3 ring-1 ring-white/15 hover:ring-gold/60 transition min-h-[52px]">
             <Sparkles size={19} /> الآية كلمة كلمة تاني
+          </motion.button>
+        </div>
+      </div>
+    </section>
+  )
+}
+
+// مقطع قرآني كامل: آيات متتالية بتتلو ورا بعضها، والآية الجارية هي اللي بتتكشف كلمة كلمة مع التلاوة.
+// كارت المشاركة بيستخدم الآية المحورية بس (themeRef) — المقطع كله للاستماع والعيش معاه هنا.
+function PassageBlock({ passageKey, feelingLabel, saved, onToggleSave, onShare, showDeep = false }) {
+  const reduce = useReducedMotion()
+  const p = getPassage(passageKey)
+  const [idx, setIdx] = useState(0)
+  const [wantPlay, setWantPlay] = useState(false)
+  const [playing, setPlaying] = useState(false)
+  const [started, setStarted] = useState(false)
+  const [session, setSession] = useState(0)
+  const [frac, setFrac] = useState(0)
+  const [meaningsOpen, setMeaningsOpen] = useState(false)
+  const [shared, setShared] = useState(false)
+  const audioRef = useRef(null)
+  const rowRefs = useRef([])
+  const shareTimer = useRef(null)
+  const total = p ? p.ayat.length : 0
+
+  useEffect(() => {
+    const a = audioRef.current
+    if (!a || !p) return
+    if (wantPlay) {
+      if (a.dataset.ref !== p.ayat[idx].ref) { a.src = p.ayat[idx].audio; a.dataset.ref = p.ayat[idx].ref }
+      a.play().catch(() => setWantPlay(false))
+    } else {
+      a.pause()
+    }
+  }, [idx, wantPlay, p])
+
+  useEffect(() => () => { audioRef.current?.pause() }, [])
+
+  useEffect(() => {
+    if (!started) return
+    rowRefs.current[idx]?.scrollIntoView({ block: 'center', behavior: reduce ? 'auto' : 'smooth' })
+  }, [idx, started, reduce])
+
+  if (!p) return null
+  const themeAyah = p.ayat.find(a => a.ref === p.themeRef) || p.ayat[0]
+  const themeVerse = { ...themeAyah, surahName: p.surahName }
+  const refLabel = p.from === p.to ? `${p.surahName} · الآية ${toAr(p.from)}` : `${p.surahName} · الآيات ${toAr(p.from)} – ${toAr(p.to)}`
+  const progress = Math.min(1, (idx + frac) / total)
+
+  const togglePlay = () => {
+    if (!wantPlay && !started) { setStarted(true); setSession(s => s + 1) }
+    if (!wantPlay && idx === total - 1 && audioRef.current?.ended) setIdx(0)
+    setWantPlay(w => !w)
+  }
+  const replay = () => { setIdx(0); setFrac(0); setStarted(true); setSession(s => s + 1); setWantPlay(true) }
+  const onEnded = () => {
+    if (idx < total - 1) { setIdx(idx + 1); setFrac(0) }
+    else { setWantPlay(false); setPlaying(false); setFrac(1) }
+  }
+  const doShare = () => {
+    onShare(themeVerse, feelingLabel)
+    setShared(true)
+    clearTimeout(shareTimer.current)
+    shareTimer.current = setTimeout(() => setShared(false), 3000)
+  }
+
+  return (
+    <section className="relative rounded-3xl bg-night-2/80 ring-1 ring-white/10 px-5 py-10 sm:px-10 sm:py-12 overflow-hidden"
+      style={{
+        transition: 'box-shadow 1.1s ease',
+        boxShadow: playing
+          ? '0 0 55px rgba(201,162,75,.30), 0 0 130px rgba(201,162,75,.13), inset 0 0 0 1px rgba(201,162,75,.5)'
+          : '0 0 0 rgba(201,162,75,0), inset 0 0 0 1px rgba(255,255,255,.10)',
+      }}>
+      <div className="absolute inset-0 pointer-events-none" aria-hidden="true"
+        style={{ background: 'radial-gradient(ellipse 90% 55% at 50% 30%, rgba(201,162,75,.20) 0%, transparent 70%)', opacity: playing ? 1 : 0, transition: 'opacity 1.1s ease' }} />
+      <Ornament className="absolute -top-10 -left-10 w-40 h-40 opacity-[0.07] pointer-events-none" />
+      <Ornament className="absolute -bottom-12 -right-12 w-48 h-48 opacity-[0.06] pointer-events-none" />
+      <div className="relative">
+        <p className="text-center text-gold mb-3">{showDeep ? 'وآيات تانية أعمق ليك…' : 'آيات من ربنا ليك دلوقتي — عيش معاها'}</p>
+        <p className="text-center mb-8 text-cream/85 font-quran text-xl" style={{ lineHeight: 1.9 }}>{refLabel}</p>
+
+        <div className="space-y-9">
+          {p.ayat.map((a, i) => {
+            const state = i < idx ? 'done' : i === idx ? 'current' : 'next'
+            return (
+              <div key={a.ref} ref={el => { rowRefs.current[i] = el }}
+                style={{ opacity: state === 'done' ? 0.88 : state === 'current' ? 1 : 0.45, transition: 'opacity 1s ease' }}>
+                <div className="flex justify-center mb-3">
+                  <span className="w-10 h-10 rounded-full ring-1 flex items-center justify-center text-base font-bold shrink-0"
+                    style={{
+                      color: GOLD, borderColor: GOLD,
+                      boxShadow: state === 'current' ? 'inset 0 0 0 1px rgba(201,162,75,.8), 0 0 18px rgba(201,162,75,.35)' : 'inset 0 0 0 1px rgba(201,162,75,.35)',
+                      transition: 'box-shadow 1s ease',
+                    }}>{toAr(a.ayah)}</span>
+                </div>
+                <div style={{ filter: state === 'current' && playing ? 'drop-shadow(0 0 16px rgba(201,162,75,.35))' : 'drop-shadow(0 0 0 rgba(201,162,75,0))', transition: 'filter 1.1s ease' }}>
+                  {state === 'current' && started
+                    ? <VerseWords text={a.text} playKey={`${session}-${idx}`} duration={a.seconds} />
+                    : <AyahText text={a.text} />}
+                </div>
+              </div>
+            )
+          })}
+        </div>
+
+        <div className="mt-9 rounded-2xl bg-night/60 p-4">
+          <audio ref={audioRef} preload="none" aria-label="اسمع تلاوة المقطع كاملاً بصوت الشيخ مشاري راشد العفاسي"
+            onPlay={() => setPlaying(true)} onPause={() => setPlaying(false)} onEnded={onEnded}
+            onTimeUpdate={(e) => { const a = e.currentTarget; if (a.duration) setFrac(Math.min(1, a.currentTime / a.duration)) }} />
+          <div className="flex items-center justify-center gap-3">
+            <motion.button whileTap={{ scale: 0.93 }} onClick={togglePlay}
+              className="w-14 h-14 min-w-[56px] min-h-[56px] rounded-full bg-gold text-night flex items-center justify-center shrink-0"
+              aria-label={playing ? 'أوقف التلاوة مؤقتاً' : 'شغّل تلاوة المقطع كاملاً'}>
+              {playing ? <Pause size={26} /> : <Play size={26} className="-scale-x-100" />}
+            </motion.button>
+            <motion.button whileTap={{ scale: 0.93 }} onClick={replay}
+              className="w-12 h-12 min-w-[48px] min-h-[48px] rounded-full bg-night-3 ring-1 ring-white/15 flex items-center justify-center shrink-0"
+              aria-label="أعد التلاوة من أول المقطع">
+              <RotateCcw size={20} />
+            </motion.button>
+            <p className="text-cream/75 text-base">الآية {toAr(idx + 1)} من {toAr(total)}</p>
+          </div>
+          <div className="mt-4 h-1 rounded-full bg-white/10 overflow-hidden" role="progressbar" aria-valuenow={Math.round(progress * 100)} aria-valuemin={0} aria-valuemax={100} aria-label="تقدّم التلاوة">
+            <div className="h-full bg-gold" style={{ width: `${progress * 100}%`, transition: 'width .4s linear' }} />
+          </div>
+          <p className="text-center text-sm text-cream/60 mt-3">تلاوة: مشاري راشد العفاسي — المقطع بيكمل لوحده آية ورا آية</p>
+        </div>
+
+        <div className="mt-8">
+          <button onClick={() => setMeaningsOpen(o => !o)} aria-expanded={meaningsOpen}
+            className="w-full flex items-center justify-between gap-2 rounded-2xl bg-night/50 px-4 py-3 min-h-[52px] ring-1 ring-white/10 hover:ring-gold/50 transition">
+            <span className="text-gold font-semibold flex items-center gap-2"><BookOpen size={19} /> معنى الآيات</span>
+            <motion.span animate={{ rotate: meaningsOpen ? 180 : 0 }} transition={{ duration: 0.4, ease: 'easeOut' }} className="flex"><ChevronDown size={20} className="text-gold" /></motion.span>
+          </button>
+          <AnimatePresence initial={false}>
+            {meaningsOpen && (
+              <motion.div initial={{ height: 0, opacity: 0 }} animate={{ height: 'auto', opacity: 1 }} exit={{ height: 0, opacity: 0 }} transition={{ duration: 0.55, ease: 'easeOut' }} className="overflow-hidden">
+                <div className="pt-5 space-y-5">
+                  {p.ayat.map(a => (
+                    <div key={a.ref} className="flex gap-3">
+                      <span className="w-9 h-9 rounded-full shrink-0 flex items-center justify-center text-sm font-bold ring-1 ring-gold/40 text-gold">{toAr(a.ayah)}</span>
+                      <p className="text-cream/90 text-lg flex-1" style={{ lineHeight: 2 }}>{a.tafsir}</p>
+                    </div>
+                  ))}
+                  <p className="text-sm text-cream/60">المصدر: التفسير الميسّر — مجمع الملك فهد لطباعة المصحف الشريف</p>
+                </div>
+              </motion.div>
+            )}
+          </AnimatePresence>
+        </div>
+
+        <div className="mt-8 flex flex-wrap gap-3 justify-center">
+          <motion.button whileTap={{ scale: 0.95 }} onClick={() => onToggleSave({ key: passageKey, label: feelingLabel, refLabel })} className="flex items-center gap-2 rounded-full px-5 py-3 bg-night-3 ring-1 ring-white/15 hover:ring-gold/60 transition min-h-[52px]" aria-live="polite">
+            <motion.span key={saved ? 'saved' : 'unsaved'} initial={{ scale: 0.5, rotate: -14, opacity: 0 }} animate={{ scale: 1, rotate: 0, opacity: 1 }} transition={{ duration: 0.45, ease: 'easeOut' }} className="flex">
+              {saved ? <BookmarkCheck size={19} className="text-gold" /> : <Bookmark size={19} />}
+            </motion.span>
+            {saved ? 'محفوظ في «آيات طمّنتني»' : 'احفظ المقطع في «آيات طمّنتني»'}
+          </motion.button>
+          <motion.button whileTap={{ scale: 0.95 }} onClick={doShare} className={`flex items-center gap-2 rounded-full px-5 py-3 ring-1 transition min-h-[52px] ${shared ? 'bg-gold/20 ring-gold/70 text-gold-soft' : 'bg-night-3 ring-white/15 hover:ring-gold/60'}`} aria-live="polite">
+            {shared ? <Check size={19} className="text-gold" /> : <Share2 size={19} />}
+            {shared ? 'اتنزّلت — ابعتها لحد يطمّن' : 'نزّل الآية المحورية كارت وابعته لحد'}
           </motion.button>
         </div>
       </div>
@@ -262,8 +435,9 @@ export default function App() {
 
   const speak = (pack) => {
     try {
-      const main = getVerse(pack.mainRef)
-      const u = new SpeechSynthesisUtterance(`معنى الآية: ${main.tafsir}. وحديث نبوي: ${pack.hadith.text}. والدعاء: ${pack.dua.text}`)
+      const passage = getPassage(pack.passageKey)
+      const meanings = passage.ayat.map(a => a.tafsir).join(' ')
+      const u = new SpeechSynthesisUtterance(`معاني الآيات: ${meanings}. وحديث نبوي: ${pack.hadith.text}. والدعاء: ${pack.dua.text}`)
       u.lang = 'ar-EG'; u.rate = 0.92
       speechSynthesis.cancel(); speechSynthesis.speak(u)
     } catch {}
@@ -275,8 +449,10 @@ export default function App() {
     setDiary(d => [{ id: Date.now(), date: new Date().toISOString(), feelingId: feeling.id, label: feeling.label, helped: ans }, ...d].slice(0, 120))
   }
 
-  const isSaved = (ref) => savedVerses.some(s => s.ref === ref)
-  const toggleSave = (v, label) => setSavedVerses(s => isSaved(v.ref) ? s.filter(x => x.ref !== v.ref) : [{ ref: v.ref, label, date: new Date().toISOString() }, ...s])
+  const isSaved = (ref) => savedVerses.some(s => (s.kind || 'verse') === 'verse' && s.ref === ref)
+  const toggleSave = (v, label) => setSavedVerses(s => isSaved(v.ref) ? s.filter(x => !((x.kind || 'verse') === 'verse' && x.ref === v.ref)) : [{ kind: 'verse', ref: v.ref, label, date: new Date().toISOString() }, ...s])
+  const isPassageSaved = (key) => savedVerses.some(s => s.kind === 'passage' && s.key === key)
+  const toggleSavePassage = ({ key, label, refLabel }) => setSavedVerses(s => isPassageSaved(key) ? s.filter(x => !(x.kind === 'passage' && x.key === key)) : [{ kind: 'passage', key, label, refLabel, date: new Date().toISOString() }, ...s])
   const goHome = () => { try { speechSynthesis.cancel() } catch {}; setScreen('home'); setFeeling(null); setSentence(''); setNoMatch(false); window.scrollTo({ top: 0 }) }
   const feelingOf = (id) => FEELINGS.find(f => f.id === id)
 
@@ -370,7 +546,7 @@ export default function App() {
                 )}
               </div>
 
-              <VerseBlock verseRef={feeling.mainRef} feelingLabel={feeling.label} saved={isSaved(feeling.mainRef)} onToggleSave={(v) => toggleSave(v, feeling.label)} onShare={shareVerseCard} />
+              <PassageBlock passageKey={feeling.passageKey} feelingLabel={feeling.label} saved={isPassageSaved(feeling.passageKey)} onToggleSave={toggleSavePassage} onShare={shareVerseCard} />
 
               <section className="rounded-3xl bg-night-2/80 ring-1 ring-white/10 px-5 py-8 sm:px-8">
                 <h3 className="text-gold font-semibold mb-3 text-lg">وحديث نبوي يطمّنك</h3>
@@ -388,7 +564,9 @@ export default function App() {
               <AnimatePresence>
                 {showDeep && (
                   <motion.div initial={{ opacity: 0, y: 20 }} animate={{ opacity: 1, y: 0 }} transition={SCREEN_IN}>
-                    <VerseBlock verseRef={feeling.deepRef} feelingLabel={feeling.label} saved={isSaved(feeling.deepRef)} onToggleSave={(v) => toggleSave(v, feeling.label)} onShare={shareVerseCard} showDeep />
+                    {feeling.deepPassageKey
+                      ? <PassageBlock passageKey={feeling.deepPassageKey} feelingLabel={feeling.label} saved={isPassageSaved(feeling.deepPassageKey)} onToggleSave={toggleSavePassage} onShare={shareVerseCard} showDeep />
+                      : <VerseBlock verseRef={feeling.deepRef} feelingLabel={feeling.label} saved={isSaved(feeling.deepRef)} onToggleSave={(v) => toggleSave(v, feeling.label)} onShare={shareVerseCard} showDeep />}
                   </motion.div>
                 )}
               </AnimatePresence>
@@ -453,9 +631,9 @@ export default function App() {
                 <p className="text-center text-cream/60 py-16">لسه مفيش آيات محفوظة… من أي حزمة طمأنينة دوس «احفظها في آيات طمّنتني».</p>
               ) : (
                 <div className="space-y-8">
-                  {savedVerses.map(s => getVerse(s.ref) ? (
-                    <VerseBlock key={s.ref} verseRef={s.ref} feelingLabel={s.label} saved onToggleSave={(vv) => toggleSave(vv, s.label)} onShare={shareVerseCard} />
-                  ) : null)}
+                  {savedVerses.map(s => s.kind === 'passage'
+                    ? (getPassage(s.key) ? <PassageBlock key={s.key} passageKey={s.key} feelingLabel={s.label} saved onToggleSave={toggleSavePassage} onShare={shareVerseCard} /> : null)
+                    : (getVerse(s.ref) ? <VerseBlock key={s.ref} verseRef={s.ref} feelingLabel={s.label} saved onToggleSave={(vv) => toggleSave(vv, s.label)} onShare={shareVerseCard} /> : null))}
                 </div>
               )}
               <div className="text-center mt-10"><button onClick={goHome} className="rounded-full px-7 py-4 bg-night-2 ring-1 ring-white/15 min-h-[56px]">ارجع للبداية</button></div>
