@@ -23,6 +23,28 @@ const SCREEN_OUT = { duration: 0.5, ease: 'easeOut' }
 const load = (k, fb) => { try { const v = localStorage.getItem(k); return v ? JSON.parse(v) : fb } catch { return fb } }
 const save = (k, v) => { try { localStorage.setItem(k, JSON.stringify(v)) } catch {} }
 
+// ظهور متدرج هادي للأقسام (بهتان + صعود 14px)
+function Reveal({ children, delay = 0 }) {
+  const reduce = useReducedMotion()
+  return (
+    <motion.div initial={{ opacity: 0, y: reduce ? 0 : 14 }} animate={{ opacity: 1, y: 0 }} transition={{ delay, duration: 0.7, ease: 'easeOut' }}>
+      {children}
+    </motion.div>
+  )
+}
+
+// معادل صوت ذهبي صغير بيتحرك طول ما التلاوة شغالة وبيهدى مع الإيقاف
+const EQ_BARS = [0.9, 0.5, 1.15, 0.7, 1.0, 0.55, 0.85]
+function EqBars({ playing }) {
+  return (
+    <div className={`eq ${playing ? '' : 'paused'}`} aria-hidden="true">
+      {EQ_BARS.map((d, i) => (
+        <span key={i} style={{ animationDelay: `${i * 0.13}s`, animationDuration: `${d}s` }} />
+      ))}
+    </div>
+  )
+}
+
 function Ornament({ className = '' }) {
   const reduce = useReducedMotion()
   return (
@@ -76,7 +98,7 @@ function VerseBlock({ verseRef, feelingLabel, saved, onToggleSave, onShare, show
     shareTimer.current = setTimeout(() => setShared(false), 3000)
   }
   return (
-    <section className="relative rounded-3xl bg-night-2/80 ring-1 ring-white/10 px-5 py-10 sm:px-10 sm:py-12 overflow-hidden"
+    <section className="relative rounded-3xl glass px-5 py-10 sm:px-10 sm:py-12 overflow-hidden"
       style={{
         transition: 'box-shadow 1.1s ease',
         boxShadow: playing
@@ -88,7 +110,7 @@ function VerseBlock({ verseRef, feelingLabel, saved, onToggleSave, onShare, show
       <Ornament className="absolute -top-10 -left-10 w-40 h-40 opacity-[0.07] pointer-events-none" />
       <Ornament className="absolute -bottom-12 -right-12 w-48 h-48 opacity-[0.06] pointer-events-none" />
       <div className="relative">
-        <p className="text-center text-gold mb-6">{showDeep ? 'وآية تانية أعمق ليك…' : 'آية من ربنا ليك دلوقتي'}</p>
+        <p className="text-center text-gold mb-6 font-display text-lg">{showDeep ? 'وآية تانية أعمق ليك…' : 'آية من ربنا ليك دلوقتي'}</p>
         <div style={{ filter: playing ? 'drop-shadow(0 0 16px rgba(201,162,75,.35))' : 'drop-shadow(0 0 0 rgba(201,162,75,0))', transition: 'filter 1.1s ease' }}>
           <VerseWords text={v.text} playKey={playKey} />
         </div>
@@ -183,7 +205,7 @@ function PassageBlock({ passageKey, feelingLabel, saved, onToggleSave, onShare, 
   }
 
   return (
-    <section className="relative rounded-3xl bg-night-2/80 ring-1 ring-white/10 px-5 py-10 sm:px-10 sm:py-12 overflow-hidden"
+    <section className="relative rounded-3xl glass px-5 py-10 sm:px-10 sm:py-12 overflow-hidden"
       style={{
         transition: 'box-shadow 1.1s ease',
         boxShadow: playing
@@ -195,7 +217,7 @@ function PassageBlock({ passageKey, feelingLabel, saved, onToggleSave, onShare, 
       <Ornament className="absolute -top-10 -left-10 w-40 h-40 opacity-[0.07] pointer-events-none" />
       <Ornament className="absolute -bottom-12 -right-12 w-48 h-48 opacity-[0.06] pointer-events-none" />
       <div className="relative">
-        <p className="text-center text-gold mb-3">{showDeep ? 'وآيات تانية أعمق ليك…' : 'آيات من ربنا ليك دلوقتي — عيش معاها'}</p>
+        <p className="text-center text-gold mb-3 font-display text-lg">{showDeep ? 'وآيات تانية أعمق ليك…' : 'آيات من ربنا ليك دلوقتي — عيش معاها'}</p>
         <p className="text-center mb-8 text-cream/85 font-quran text-xl" style={{ lineHeight: 1.9 }}>{refLabel}</p>
 
         <div className="space-y-9">
@@ -238,6 +260,7 @@ function PassageBlock({ passageKey, feelingLabel, saved, onToggleSave, onShare, 
               <RotateCcw size={20} />
             </motion.button>
             <p className="text-cream/75 text-base">الآية {toAr(idx + 1)} من {toAr(total)}</p>
+            <EqBars playing={playing} />
           </div>
           <div className="mt-4 h-1 rounded-full bg-white/10 overflow-hidden" role="progressbar" aria-valuenow={Math.round(progress * 100)} aria-valuemin={0} aria-valuemax={100} aria-label="تقدّم التلاوة">
             <div className="h-full bg-gold" style={{ width: `${progress * 100}%`, transition: 'width .4s linear' }} />
@@ -248,7 +271,7 @@ function PassageBlock({ passageKey, feelingLabel, saved, onToggleSave, onShare, 
         <div className="mt-8">
           <button onClick={() => setMeaningsOpen(o => !o)} aria-expanded={meaningsOpen}
             className="w-full flex items-center justify-between gap-2 rounded-2xl bg-night/50 px-4 py-3 min-h-[52px] ring-1 ring-white/10 hover:ring-gold/50 transition">
-            <span className="text-gold font-semibold flex items-center gap-2"><BookOpen size={19} /> معنى الآيات</span>
+            <span className="text-gold font-semibold flex items-center gap-2 font-display"><BookOpen size={19} /> معنى الآيات</span>
             <motion.span animate={{ rotate: meaningsOpen ? 180 : 0 }} transition={{ duration: 0.4, ease: 'easeOut' }} className="flex"><ChevronDown size={20} className="text-gold" /></motion.span>
           </button>
           <AnimatePresence initial={false}>
@@ -291,20 +314,28 @@ function DhikrCounter({ dhikr, dua }) {
   const target = 33
   const done = count >= target
   return (
-    <section className="rounded-3xl bg-night-2/80 ring-1 ring-white/10 px-5 py-8 text-center">
-      <h3 className="text-gold font-semibold mb-3">ادعِ بيها دلوقتي</h3>
+    <section className="rounded-3xl glass px-5 py-8 text-center">
+      <h3 className="text-gold font-semibold mb-3 font-display text-lg">ادعِ بيها دلوقتي</h3>
       <p className="font-quran text-xl sm:text-2xl text-cream" style={{ lineHeight: 2.1 }}>{dua.text}</p>
       <p className="text-sm text-cream/60 mt-3">{dua.source}</p>
       <div className="my-6 h-px bg-white/8" />
       <p className="text-cream/70 mb-2">وبعدها ردّد الذكر ده على مهلك:</p>
       <p className="font-quran text-2xl sm:text-3xl text-gold-soft" style={{ lineHeight: 2 }}>{dhikr}</p>
+      <div className="relative mt-5 w-44 h-44 mx-auto">
+        <svg className="absolute inset-0 w-full h-full -rotate-90 pointer-events-none" viewBox="0 0 176 176" aria-hidden="true">
+          <circle cx="88" cy="88" r="80" fill="none" stroke="rgba(255,255,255,.08)" strokeWidth="5" />
+          <motion.circle cx="88" cy="88" r="80" fill="none" stroke={GOLD} strokeWidth="5" strokeLinecap="round"
+            strokeDasharray={502.65} initial={{ strokeDashoffset: 502.65 }}
+            animate={{ strokeDashoffset: 502.65 * (1 - count / target) }}
+            transition={{ duration: reduce ? 0 : 0.5, ease: 'easeOut' }} />
+        </svg>
       <motion.button onClick={() => setCount(c => (c >= target ? 0 : c + 1))}
         whileTap={reduce ? undefined : { scale: 0.93 }}
         animate={done && !reduce
           ? { boxShadow: ['0 0 34px rgba(201,162,75,.35)', '0 0 60px rgba(201,162,75,.55)', '0 0 34px rgba(201,162,75,.35)'] }
           : { boxShadow: '0 0 0px rgba(201,162,75,0)' }}
         transition={done && !reduce ? { duration: 2.8, repeat: Infinity, ease: 'easeInOut' } : { duration: 0.6, ease: 'easeOut' }}
-        className="relative mt-5 w-36 h-36 rounded-full mx-auto flex flex-col items-center justify-center bg-night-3 ring-2 ring-gold"
+        className="absolute inset-[13px] rounded-full flex flex-col items-center justify-center bg-night-3 ring-2 ring-gold"
         style={done && reduce ? { boxShadow: '0 0 44px rgba(201,162,75,.45)' } : undefined} aria-label="زوّد عدّاد الذكر">
         {count > 0 && !done && (
           <motion.span key={count} aria-hidden="true" className="absolute inset-0 rounded-full ring-2 ring-gold/60 pointer-events-none"
@@ -318,8 +349,6 @@ function DhikrCounter({ dhikr, dua }) {
         <motion.span key={count} initial={{ scale: reduce ? 1 : 1.16 }} animate={{ scale: 1 }} transition={{ duration: 0.35, ease: 'easeOut' }} className="text-4xl font-bold text-gold-soft leading-none">{count}</motion.span>
         <span className="text-sm text-cream/60 mt-1 px-3">{done ? 'تقبّل الله — دوس تبدأ من جديد' : `من ${target} · دوس مع كل مرة`}</span>
       </motion.button>
-      <div className="mt-5 h-2 rounded-full bg-night overflow-hidden max-w-xs mx-auto">
-        <motion.div className="h-full bg-gold" animate={{ width: `${Math.min(100, (count / target) * 100)}%` }} transition={{ duration: 0.45, ease: 'easeOut' }} />
       </div>
     </section>
   )
@@ -353,7 +382,7 @@ function shareVerseCard(verse, feelingLabel) {
   const yEnd = 480 + lines.length * (size * 1.9)
   ctx.fillStyle = '#F5EFE0'; ctx.font = '40px "Amiri Quran", serif'
   ctx.fillText(`${verse.surahName} · الآية ${verse.ayah}`, 540, Math.min(yEnd + 40, 1080))
-  ctx.fillStyle = GOLD; ctx.font = 'bold 46px "IBM Plex Sans Arabic", sans-serif'
+  ctx.fillStyle = GOLD; ctx.font = 'bold 46px "El Messiri", "IBM Plex Sans Arabic", sans-serif'
   ctx.fillText('قلبك عامل ايه؟', 540, 1200)
   ctx.fillStyle = 'rgba(245,239,224,.6)'; ctx.font = '28px "IBM Plex Sans Arabic", sans-serif'
   ctx.fillText('قُلّنا حاسس بإيه… وخُد اللي يطمّن قلبك', 540, 1255)
@@ -371,18 +400,18 @@ function FeelingCard({ f, i, onPick, reduce }) {
       whileHover={reduce ? undefined : { y: -4 }} whileTap={{ scale: 0.97 }}
       onHoverStart={() => setHov(true)} onHoverEnd={() => setHov(false)}
       onFocus={() => setHov(true)} onBlur={() => setHov(false)}
-      className="rounded-3xl bg-night-2/80 px-4 py-6 flex flex-col items-center gap-3 h-[178px] sm:h-[176px] justify-center"
+      className="rounded-3xl glass sheen-host group px-4 py-6 flex flex-col items-center gap-3 h-[178px] sm:h-[176px] justify-center"
       style={{
         transition: 'box-shadow .45s ease',
         boxShadow: hov
           ? `inset 0 0 0 2px ${f.color}, 0 16px 34px -16px ${f.color}80`
           : 'inset 0 0 0 1px rgba(255,255,255,.10), 0 0 0 rgba(0,0,0,0)',
       }}>
-      <span className="w-14 h-14 rounded-full flex items-center justify-center shrink-0"
+      <span className="w-14 h-14 rounded-full flex items-center justify-center shrink-0 transition-transform duration-500 group-hover:scale-110"
         style={{ background: `${f.color}${hov ? '40' : '26'}`, color: f.color, transition: 'background .45s ease' }}>
         <Icon size={30} strokeWidth={1.7} />
       </span>
-      <span className="text-lg sm:text-xl font-semibold px-1" style={{ lineHeight: 1.6 }}>{f.label}</span>
+      <span className="text-lg sm:text-xl font-semibold px-1 font-display" style={{ lineHeight: 1.6 }}>{f.label}</span>
     </motion.button>
   )
 }
@@ -399,6 +428,7 @@ export default function App() {
   const [diary, setDiary] = useState(() => load('qalbik.diary', []))
   const [savedVerses, setSavedVerses] = useState(() => load('qalbik.saved', []))
   const [large, setLarge] = useState(() => load('qalbik.large', false))
+  const [par, setPar] = useState({ x: 0, y: 0 })
 
   useEffect(() => { save('qalbik.diary', diary) }, [diary])
   useEffect(() => { save('qalbik.saved', savedVerses) }, [savedVerses])
@@ -454,15 +484,26 @@ export default function App() {
   const isPassageSaved = (key) => savedVerses.some(s => s.kind === 'passage' && s.key === key)
   const toggleSavePassage = ({ key, label, refLabel }) => setSavedVerses(s => isPassageSaved(key) ? s.filter(x => !(x.kind === 'passage' && x.key === key)) : [{ kind: 'passage', key, label, refLabel, date: new Date().toISOString() }, ...s])
   const goHome = () => { try { speechSynthesis.cancel() } catch {}; setScreen('home'); setFeeling(null); setSentence(''); setNoMatch(false); window.scrollTo({ top: 0 }) }
+  const heroParallax = (e) => {
+    if (reduce || e.pointerType !== 'mouse') return
+    setPar({ x: (e.clientX / window.innerWidth - 0.5) * 10, y: (e.clientY / window.innerHeight - 0.5) * 8 })
+  }
   const feelingOf = (id) => FEELINGS.find(f => f.id === id)
+  const navItems = [
+    { id: 'home', label: 'الرئيسية', Icon: Home, active: !['diary', 'saved'].includes(screen), go: goHome },
+    { id: 'diary', label: 'دفتري', Icon: CalendarHeart, active: screen === 'diary', go: () => setScreen('diary') },
+    { id: 'saved', label: 'آيات طمّنتني', Icon: Bookmark, active: screen === 'saved', go: () => setScreen('saved') },
+  ]
 
   return (
     <div className="min-h-screen relative overflow-x-hidden text-cream" style={{ background: 'radial-gradient(1200px 700px at 50% -10%, #16263F 0%, #0B1426 55%)', fontFamily: 'var(--font-ui)' }}>
       <Ornament className="fixed top-24 -right-16 w-64 h-64 opacity-[0.05] pointer-events-none" />
       <Ornament className="fixed bottom-10 -left-20 w-80 h-80 opacity-[0.04] pointer-events-none" />
+      <div aria-hidden="true" className="fixed -top-44 left-1/2 -translate-x-1/2 w-[900px] max-w-none h-[480px] rounded-full pointer-events-none" style={{ background: 'radial-gradient(ellipse, rgba(201,162,75,.07) 0%, transparent 65%)' }} />
+      <div aria-hidden="true" className="fixed -bottom-24 -right-24 w-[560px] max-w-none h-[380px] rounded-full pointer-events-none" style={{ background: 'radial-gradient(ellipse, rgba(22,38,63,.6) 0%, transparent 70%)' }} />
 
       <header className="relative z-10 max-w-5xl mx-auto flex flex-wrap items-center justify-between gap-2 px-4 py-4">
-        <button onClick={goHome} className="flex items-center gap-2 text-gold font-bold text-lg min-h-[48px]">
+        <button onClick={goHome} className="flex items-center gap-2 text-gold font-bold text-xl min-h-[48px] font-display">
           <Heart size={22} fill={GOLD} className="text-gold" /> قلبك عامل ايه؟
         </button>
         <div className="flex items-center gap-2">
@@ -478,15 +519,22 @@ export default function App() {
         </div>
       </header>
 
-      <main className="relative z-10 max-w-5xl mx-auto px-4 pb-24">
+      <main className="relative z-10 max-w-5xl mx-auto px-4 pb-40">
         <AnimatePresence mode="wait">
 
           {screen === 'home' && (
             <motion.div key="home" initial={{ opacity: 0, y: 18 }} animate={{ opacity: 1, y: 0 }} exit={{ opacity: 0, y: -12, transition: SCREEN_OUT }} transition={SCREEN_IN}>
-              <div className="text-center pt-8 sm:pt-14 pb-10">
-                <Ornament className="w-20 h-20 mx-auto mb-6 opacity-70" />
-                <h1 className="font-bold" style={{ fontSize: 'clamp(2.4rem, 7vw, 4.2rem)', lineHeight: 1.4 }}>قلبك عامل ايه؟</h1>
-                <p className="mt-4 text-xl sm:text-2xl text-cream/75" style={{ lineHeight: 1.9 }}>قُلّنا حاسس بإيه… وخُد اللي يطمّن قلبك من القرآن والسنة</p>
+              <div className="text-center pt-8 sm:pt-14 pb-10 relative" onPointerMove={heroParallax} onPointerLeave={() => setPar({ x: 0, y: 0 })}>
+                <motion.div aria-hidden="true" animate={{ x: par.x * 1.6, y: par.y * 1.6 }} transition={{ duration: 1.4, ease: 'easeOut' }} className="absolute inset-0 pointer-events-none flex items-start justify-center">
+                  <motion.div animate={reduce ? {} : { opacity: [0.55, 0.9, 0.55], scale: [1, 1.06, 1] }} transition={{ duration: 9, repeat: Infinity, ease: 'easeInOut' }}
+                    className="w-[min(78vw,430px)] h-[min(78vw,430px)] rounded-full blur-3xl -mt-6"
+                    style={{ background: 'radial-gradient(circle, rgba(201,162,75,.16) 0%, rgba(201,162,75,.05) 45%, transparent 70%)' }} />
+                </motion.div>
+                <motion.div animate={{ x: par.x, y: par.y }} transition={{ duration: 1.4, ease: 'easeOut' }} className="relative">
+                  <Ornament className="w-20 h-20 mx-auto mb-6 opacity-70" />
+                  <h1 className="font-display font-bold" style={{ fontSize: 'clamp(2.4rem, 7vw, 4.2rem)', lineHeight: 1.4 }}>قلبك عامل <span className="shimmer-gold">ايه؟</span></h1>
+                  <p className="mt-4 text-xl sm:text-2xl text-cream/75" style={{ lineHeight: 1.9 }}>قُلّنا حاسس بإيه… وخُد اللي يطمّن قلبك من القرآن والسنة</p>
+                </motion.div>
               </div>
 
               <div className="grid grid-cols-2 sm:grid-cols-3 gap-3 sm:gap-4">
@@ -495,7 +543,7 @@ export default function App() {
                 ))}
               </div>
 
-              <div className="mt-10 max-w-3xl mx-auto rounded-3xl bg-night-2/70 ring-1 ring-white/10 p-5 sm:p-6">
+              <div className="mt-10 max-w-3xl mx-auto rounded-3xl glass p-5 sm:p-6">
                 <p className="text-center text-cream/80 mb-4 text-lg">أو قُلّنا بجملة واحدة… بصوتك أو بالكتابة</p>
                 <div className="flex flex-col sm:flex-row gap-3">
                   <input value={sentence} onChange={e => setSentence(e.target.value)} onKeyDown={e => e.key === 'Enter' && submitSentence()}
@@ -524,7 +572,7 @@ export default function App() {
               initial={{ opacity: 0 }} animate={{ opacity: 1 }} exit={{ opacity: 0, transition: SCREEN_OUT }} transition={SCREEN_IN}>
               <motion.div animate={reduce ? {} : { opacity: [0.25, 0.7, 0.25] }} transition={{ duration: 4, ease: 'easeInOut' }}
                 className="absolute inset-0 pointer-events-none rounded-full blur-3xl" style={{ background: `radial-gradient(circle at center, ${feeling.color}33 0%, rgba(201,162,75,.12) 45%, transparent 70%)` }} />
-              <p className="relative text-2xl text-cream/85 mb-3">سمعتك… انت حاسس إنك <span style={{ color: feeling.color }} className="font-bold">{feeling.label}</span></p>
+              <p className="relative text-2xl text-cream/85 mb-3 font-display">سمعتك… انت حاسس إنك <span style={{ color: feeling.color }} className="font-bold">{feeling.label}</span></p>
               <p className="relative text-cream/60 mb-10">خد نفس على مهلك…</p>
               <motion.div animate={reduce ? {} : { scale: [1, 1.35, 1] }} transition={{ duration: 4, ease: 'easeInOut' }}
                 className="relative w-44 h-44 rounded-full flex items-center justify-center ring-2 ring-gold"
@@ -538,7 +586,7 @@ export default function App() {
           {screen === 'pack' && feeling && (
             <motion.div key="pack" initial={{ opacity: 0, y: 18 }} animate={{ opacity: 1, y: 0 }} exit={{ opacity: 0, transition: SCREEN_OUT }} transition={SCREEN_IN} className="pt-6 space-y-8 max-w-3xl mx-auto">
               <div className="text-center">
-                <p className="text-xl text-cream/80">للي حاسس إنه <span className="font-bold" style={{ color: feeling.color }}>{feeling.label}</span>… ربنا بيقولك:</p>
+                <p className="text-xl text-cream/80 font-display">للي حاسس إنه <span className="font-bold" style={{ color: feeling.color }}>{feeling.label}</span>… ربنا بيقولك:</p>
                 {large && (
                   <button onClick={() => speak(feeling)} className="mt-4 inline-flex items-center gap-2 rounded-full px-5 py-3 bg-night-3 ring-1 ring-gold/50 text-gold-soft min-h-[52px]">
                     <Volume2 size={20} /> اسمع المعنى والحديث والدعاء بصوت عالي
@@ -546,20 +594,24 @@ export default function App() {
                 )}
               </div>
 
-              <PassageBlock passageKey={feeling.passageKey} feelingLabel={feeling.label} saved={isPassageSaved(feeling.passageKey)} onToggleSave={toggleSavePassage} onShare={shareVerseCard} />
+              <Reveal delay={0.05}><PassageBlock passageKey={feeling.passageKey} feelingLabel={feeling.label} saved={isPassageSaved(feeling.passageKey)} onToggleSave={toggleSavePassage} onShare={shareVerseCard} /></Reveal>
 
-              <section className="rounded-3xl bg-night-2/80 ring-1 ring-white/10 px-5 py-8 sm:px-8">
-                <h3 className="text-gold font-semibold mb-3 text-lg">وحديث نبوي يطمّنك</h3>
+              <Reveal delay={0.18}>
+              <section className="rounded-3xl glass px-5 py-8 sm:px-8">
+                <h3 className="text-gold font-semibold mb-3 text-lg font-display">وحديث نبوي يطمّنك</h3>
                 <p className="font-quran text-xl sm:text-2xl text-cream" style={{ lineHeight: 2.1 }}>{feeling.hadith.text}</p>
                 <p className="text-sm text-cream/60 mt-3">{feeling.hadith.source}</p>
               </section>
+              </Reveal>
 
-              <DhikrCounter dhikr={feeling.dhikr} dua={feeling.dua} key={feeling.id} />
+              <Reveal delay={0.3}><DhikrCounter dhikr={feeling.dhikr} dua={feeling.dua} key={feeling.id} /></Reveal>
 
-              <section className="rounded-3xl px-5 py-8 sm:px-8 ring-1 ring-gold/40 bg-night-2/60">
-                <h3 className="font-semibold mb-2 flex items-center gap-2 text-gold-soft"><HandHeart size={20} /> خطوة صغيرة دلوقتي</h3>
+              <Reveal delay={0.42}>
+              <section className="rounded-3xl glass px-5 py-8 sm:px-8 ring-1 ring-gold/40">
+                <h3 className="font-semibold mb-2 flex items-center gap-2 text-gold-soft font-display text-lg"><HandHeart size={20} /> خطوة صغيرة دلوقتي</h3>
                 <p className="text-lg text-cream/90" style={{ lineHeight: 2 }}>{feeling.action}</p>
               </section>
+              </Reveal>
 
               <AnimatePresence>
                 {showDeep && (
@@ -573,7 +625,7 @@ export default function App() {
 
               {!checked ? (
                 <section className="text-center pt-2 pb-4">
-                  <p className="text-2xl font-bold mb-5">حاسس أحسن؟</p>
+                  <p className="text-2xl font-bold mb-5 font-display">حاسس أحسن؟</p>
                   <div className="flex flex-wrap justify-center gap-3">
                     <button onClick={() => answerCheck('yes')} className="rounded-full px-7 py-4 font-bold bg-gold text-night min-h-[56px]">أيوه، الحمد لله</button>
                     <button onClick={() => answerCheck('same')} className="rounded-full px-7 py-4 bg-night-3 ring-1 ring-white/15 min-h-[56px]">زي ما أنا</button>
@@ -596,25 +648,27 @@ export default function App() {
 
           {screen === 'diary' && (
             <motion.div key="diary" initial={{ opacity: 0, y: 18 }} animate={{ opacity: 1, y: 0 }} exit={{ opacity: 0, transition: SCREEN_OUT }} transition={SCREEN_IN} className="pt-8 max-w-3xl mx-auto">
-              <h2 className="text-3xl font-bold text-center mb-2">دفتر مشاعري</h2>
+              <h2 className="text-3xl font-bold text-center mb-2 font-display">دفتر مشاعري</h2>
               <p className="text-center text-cream/60 mb-8">محفوظ على جهازك بس — محدش بيشوفه غيرك</p>
               {diary.length === 0 ? (
                 <p className="text-center text-cream/60 py-16">لسه فاضي… أول ما تعدّي بحزمة طمأنينة وتجاوب «حاسس أحسن؟» هتلاقي يومك متسجل هنا.</p>
               ) : (
                 <div className="space-y-3">
-                  {diary.map(e => {
+                  {diary.map((e, i) => {
                     const f = feelingOf(e.feelingId)
                     return (
-                      <div key={e.id} className="flex items-center gap-4 rounded-2xl bg-night-2/80 ring-1 ring-white/10 px-5 py-4">
+                      <Reveal key={e.id} delay={i * 0.07}>
+                      <div className="flex items-center gap-4 rounded-2xl glass px-5 py-4">
                         <span className="w-3.5 h-3.5 rounded-full shrink-0" style={{ background: f?.color || GOLD }} />
                         <div className="flex-1 min-w-0">
-                          <p className="font-semibold text-lg">{e.label}</p>
+                          <p className="font-semibold text-lg font-display">{e.label}</p>
                           <p className="text-sm text-cream/55">{new Date(e.date).toLocaleDateString('ar-EG', { weekday: 'long', day: 'numeric', month: 'long' })} · {new Date(e.date).toLocaleTimeString('ar-EG', { hour: 'numeric', minute: '2-digit' })}</p>
                         </div>
                         <span className={`text-sm rounded-full px-3 py-1.5 shrink-0 ${e.helped === 'yes' ? 'bg-gold/20 text-gold-soft' : 'bg-night-3 text-cream/70'}`}>
                           {e.helped === 'yes' ? 'ارتحت' : e.helped === 'same' ? 'زي ما أنا' : 'كان تقيل'}
                         </span>
                       </div>
+                      </Reveal>
                     )
                   })}
                 </div>
@@ -625,15 +679,15 @@ export default function App() {
 
           {screen === 'saved' && (
             <motion.div key="saved" initial={{ opacity: 0, y: 18 }} animate={{ opacity: 1, y: 0 }} exit={{ opacity: 0, transition: SCREEN_OUT }} transition={SCREEN_IN} className="pt-8 max-w-3xl mx-auto">
-              <h2 className="text-3xl font-bold text-center mb-2">آيات طمّنتني</h2>
+              <h2 className="text-3xl font-bold text-center mb-2 font-display">آيات طمّنتني</h2>
               <p className="text-center text-cream/60 mb-8">آياتك اللي ريّحتك — ارجعلها في أي وقت</p>
               {savedVerses.length === 0 ? (
                 <p className="text-center text-cream/60 py-16">لسه مفيش آيات محفوظة… من أي حزمة طمأنينة دوس «احفظها في آيات طمّنتني».</p>
               ) : (
                 <div className="space-y-8">
-                  {savedVerses.map(s => s.kind === 'passage'
+                  {savedVerses.map((s, i) => (<Reveal key={s.kind === 'passage' ? `p-${s.key}` : `v-${s.ref}`} delay={i * 0.08}>{s.kind === 'passage'
                     ? (getPassage(s.key) ? <PassageBlock key={s.key} passageKey={s.key} feelingLabel={s.label} saved onToggleSave={toggleSavePassage} onShare={shareVerseCard} /> : null)
-                    : (getVerse(s.ref) ? <VerseBlock key={s.ref} verseRef={s.ref} feelingLabel={s.label} saved onToggleSave={(vv) => toggleSave(vv, s.label)} onShare={shareVerseCard} /> : null))}
+                    : (getVerse(s.ref) ? <VerseBlock key={s.ref} verseRef={s.ref} feelingLabel={s.label} saved onToggleSave={(vv) => toggleSave(vv, s.label)} onShare={shareVerseCard} /> : null)}</Reveal>))}
                 </div>
               )}
               <div className="text-center mt-10"><button onClick={goHome} className="rounded-full px-7 py-4 bg-night-2 ring-1 ring-white/15 min-h-[56px]">ارجع للبداية</button></div>
@@ -643,7 +697,20 @@ export default function App() {
         </AnimatePresence>
       </main>
 
-      <footer className="relative z-10 border-t border-white/5 py-6 text-center text-sm text-cream/50 px-4" style={{ lineHeight: 2 }}>
+      <nav aria-label="التنقل الرئيسي" className="fixed bottom-4 inset-x-0 z-50 flex justify-center px-3 pointer-events-none">
+        <div className="glass pointer-events-auto rounded-full p-1.5 flex items-center gap-1">
+          {navItems.map(({ id, label, Icon, active, go }) => (
+            <button key={id} onClick={go} aria-current={active ? 'page' : undefined}
+              className={`relative flex items-center gap-1.5 sm:gap-2 rounded-full px-3 sm:px-5 min-h-[52px] font-display text-sm sm:text-base whitespace-nowrap ${active ? 'text-gold-soft' : 'text-cream/70'}`}>
+              {active && <motion.span layoutId="nav-pill" className="absolute inset-0 rounded-full bg-gold/15 ring-1 ring-gold/50" transition={{ duration: 0.5, ease: 'easeOut' }} />}
+              <Icon size={19} className="relative z-10 shrink-0" />
+              <span className="relative z-10">{label}</span>
+            </button>
+          ))}
+        </div>
+      </nav>
+
+      <footer className="relative z-10 border-t border-white/5 pt-6 pb-32 text-center text-sm text-cream/50 px-4" style={{ lineHeight: 2 }}>
         قلبك عامل ايه؟ — نصوص القرآن من المصحف الإلكتروني (alquran.cloud · الرسم العثماني)، التفسير: التفسير الميسّر، التلاوة: مشاري راشد العفاسي، والأحاديث بمصادرها المذكورة مع كل حديث.
       </footer>
     </div>

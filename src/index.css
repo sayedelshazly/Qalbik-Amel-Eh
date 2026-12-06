@@ -9,6 +9,7 @@
   --color-cream: #F5EFE0;
   --font-ui: "IBM Plex Sans Arabic", system-ui, sans-serif;
   --font-quran: "Amiri Quran", serif;
+  --font-display: "El Messiri", "IBM Plex Sans Arabic", serif;
 }
 
 html { scroll-behavior: smooth; }
@@ -21,8 +22,65 @@ body {
   overflow-x: clip;
 }
 .font-quran { font-family: var(--font-quran); }
+/* خط العرض الفخم: البراند والعناوين وأسماء المشاعر والأسئلة الكبيرة */
+.font-display {
+  font-family: var(--font-display);
+  letter-spacing: 0.01em;
+}
 ::selection { background: rgba(201,162,75,.35); }
 audio { width: 100%; min-height: 48px; }
+
+/* لمسة موحّدة لكل الأزرار: ضغطة ناعمة */
+button { transition: transform .35s ease; }
+button:active { transform: scale(.97); }
+
+/* زجاجي: طبقة ضبابية بحافة ناعمة وظل هادي — للكروت والتنقّل */
+.glass {
+  background: linear-gradient(160deg, rgba(255,255,255,.055), rgba(255,255,255,.018) 55%, rgba(201,162,75,.045));
+  -webkit-backdrop-filter: blur(14px) saturate(1.25);
+  backdrop-filter: blur(14px) saturate(1.25);
+  border: 1px solid rgba(255,255,255,.10);
+  box-shadow: 0 18px 40px -18px rgba(0,0,0,.55), inset 0 1px 0 rgba(255,255,255,.06);
+}
+
+/* لمعة ذهبية بطيئة بتعدّي على الكلمة المفتاحية في سؤال الهيرو */
+.shimmer-gold {
+  background: linear-gradient(110deg, #C9A24B 25%, #F3E2B0 42%, #FFF6D8 50%, #C9A24B 68%);
+  background-size: 230% 100%;
+  -webkit-background-clip: text;
+  background-clip: text;
+  color: transparent;
+  animation: shimmer 7s ease-in-out infinite;
+}
+@keyframes shimmer {
+  0%, 100% { background-position: 92% 0; }
+  50% { background-position: 8% 0; }
+}
+
+/* لمعة سطحية بتعدّي على كارت الشعور عند اللمس/المرور */
+.sheen-host { position: relative; overflow: hidden; }
+.sheen-host::after {
+  content: '';
+  position: absolute; inset: 0;
+  background: linear-gradient(115deg, transparent 32%, rgba(255,255,255,.09) 48%, transparent 64%);
+  transform: translateX(130%);
+  transition: transform 1.15s ease;
+  pointer-events: none;
+}
+.sheen-host:hover::after, .sheen-host:focus-visible::after { transform: translateX(-130%); }
+
+/* معادل صوت ذهبي صغير بيتحرك ويا التلاوة بس */
+.eq { display: flex; align-items: flex-end; gap: 3px; height: 22px; }
+.eq span {
+  width: 3.5px; height: 100%; border-radius: 2px;
+  background: #C9A24B; transform-origin: bottom;
+  animation: eq-bounce 1.15s ease-in-out infinite;
+}
+.eq.paused span { animation: none; transform: scaleY(.28); }
+@keyframes eq-bounce {
+  0%, 100% { transform: scaleY(.3); }
+  50% { transform: scaleY(1); }
+}
 
 @media (prefers-reduced-motion: reduce) {
   html { scroll-behavior: auto; }
