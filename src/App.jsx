@@ -6,6 +6,7 @@ import {
   BookmarkCheck, Share2, Volume2, Home, CalendarHeart, Type, Heart,
   Sparkles, HandHeart, Check, Play, Pause, RotateCcw, ChevronDown,
   GraduationCap, Plane, HeartPulse, Briefcase, Hourglass, Gem, Flower2, Baby,
+  Gift, Download, Copy, MessageCircle, X,
 } from 'lucide-react'
 import { FEELINGS, SITUATIONS, getVerse, getPassage, matchFeeling, poolSorted } from './data/feelings'
 
@@ -39,6 +40,46 @@ const SCREEN_IN = { duration: 0.8, ease: [0.22, 1, 0.36, 1] }
 const SCREEN_OUT = { duration: 0.5, ease: 'easeOut' }
 const load = (k, fb) => { try { const v = localStorage.getItem(k); return v ? JSON.parse(v) : fb } catch { return fb } }
 const save = (k, v) => { try { localStorage.setItem(k, JSON.stringify(v)) } catch {} }
+
+// ===== ابعت طمأنينة لحد: الهدية بتسافر جوه اللينك نفسه (من غير أي باك إند) =====
+// صيغة اللينك: ?g=<base64url JSON> — الحمولة {to, k:'f'|'s', id, msg?, from?}
+// أي نص بيدخل من اللينك بيتنضّف ويتقصّ وبيتعرض كنص عادي بس (مفيش HTML بيتنفذ).
+const cleanText = (s, max) => String(s ?? '').replace(/[\u0000-\u001F\u007F<>]/g, ' ').replace(/\s+/g, ' ').trim().slice(0, max)
+const b64urlEncode = (obj) => {
+  const bytes = new TextEncoder().encode(JSON.stringify(obj))
+  let bin = ''
+  bytes.forEach(b => { bin += String.fromCharCode(b) })
+  return btoa(bin).replace(/\+/g, '-').replace(/\//g, '_').replace(/=+$/, '')
+}
+const b64urlDecode = (str) => {
+  const bin = atob(str.replace(/-/g, '+').replace(/_/g, '/'))
+  return JSON.parse(new TextDecoder().decode(Uint8Array.from(bin, c => c.charCodeAt(0))))
+}
+const buildGiftLink = (gift) => `${window.location.href.split(/[?#]/)[0]}?g=${b64urlEncode(gift)}`
+// لينك هدية سليم → {to, msg, from, pack} — أي حاجة بايظة بتترجع null وبتتطنّش بهدوء
+const parseGift = () => {
+  try {
+    const g = new URLSearchParams(window.location.search).get('g')
+    if (!g || g.length > 1500) return null
+    const raw = b64urlDecode(g)
+    const to = cleanText(raw.to, 30)
+    if (!to) return null
+    const pack = raw.k === 's' ? SITUATIONS.find(s => s.id === raw.id)
+      : raw.k === 'f' ? FEELINGS.find(f => f.id === raw.id) : null
+    if (!pack) return null
+    return { to, msg: cleanText(raw.msg, 140), from: cleanText(raw.from, 30), pack }
+  } catch { return null }
+}
+// تحية على قد الساعة — صباح/نهار/مسا/سكون الليل، من غير وعود تنبيهات وهمية
+const greetingNow = () => {
+  const h = new Date().getHours()
+  if (h >= 5 && h < 12) return 'صباح الخير'
+  if (h >= 12 && h < 17) return 'نهارك سعيد'
+  if (h >= 17) return 'مساء الخير'
+  return 'في سكون الليل… ربنا سامعك'
+}
+const isStandaloneMode = () => { try { return window.matchMedia('(display-mode: standalone)').matches || window.navigator.standalone === true } catch { return false } }
+const isIOSDevice = () => /iphone|ipad|ipod/i.test(window.navigator.userAgent || '')
 
 // ظهور متدرج هادي للأقسام (بهتان + صعود 14px)
 function Reveal({ children, delay = 0 }) {
@@ -461,9 +502,124 @@ function SituationCard({ s, i, onPick, reduce }) {
   )
 }
 
+// شاشة المرسل: يختار شعور/موقف + اسم اللي هيبعتله + رسالة اختيارية → لينك هدية جاهز
+function GiftSendScreen({ seed, onHome, reduce }) {
+  const [kind, setKind] = useState(seed?.kind || 'feeling')
+  const [selId, setSelId] = useState(seed?.id || FEELINGS[0].id)
+  const [to, setTo] = useState('')
+  const [msg, setMsg] = useState('')
+  const [from, setFrom] = useState('')
+  const [link, setLink] = useState('')
+  const [copied, setCopied] = useState(false)
+  const [err, setErr] = useState(false)
+  const list = kind === 'feeling' ? FEELINGS : SITUATIONS
+  const seedPack = seed ? (seed.kind === 'situation' ? SITUATIONS.find(s => s.id === seed.id) : FEELINGS.find(f => f.id === seed.id)) : null
+
+  const chooseKind = (k) => { setKind(k); setSelId((k === 'feeling' ? FEELINGS : SITUATIONS)[0].id); setLink('') }
+  const make = () => {
+    const name = cleanText(to, 30)
+    if (!name) { setErr(true); return }
+    setErr(false)
+    const g = { to: name, k: kind === 'feeling' ? 'f' : 's', id: selId }
+    const m = cleanText(msg, 140); if (m) g.msg = m
+    const fr = cleanText(from, 30); if (fr) g.from = fr
+    setLink(buildGiftLink(g)); setCopied(false)
+  }
+  const copy = async () => {
+    try { await navigator.clipboard.writeText(link); setCopied(true); setTimeout(() => setCopied(false), 3000) } catch {}
+  }
+  const waText = encodeURIComponent(`يا ${cleanText(to, 30)}، حد بيحبك باعتلك طمأنينة من «قلبك عامل ايه؟» 💛\nافتح اللينك واسمع على مهلك:\n${link}`)
+  const inputCls = 'w-full rounded-2xl bg-night px-4 py-4 text-lg outline-none ring-1 ring-white/10 focus:ring-gold/60 placeholder:text-cream/35 min-h-[56px]'
+
+  return (
+    <div className="pt-8 max-w-3xl mx-auto">
+      <div className="text-center mb-8">
+        <span className="mx-auto mb-4 w-14 h-14 rounded-full bg-gold/15 ring-1 ring-gold/40 flex items-center justify-center"><Gift size={28} className="text-gold" /></span>
+        <h2 className="text-3xl font-bold font-display mb-2">ابعت طمأنينة لحد بتحبه</h2>
+        <p className="text-cream/65 text-lg" style={{ lineHeight: 2 }}>اختار اللي يناسبه، واكتب اسمه — واللينك هيوصله بالهدية جواه، باسمه.</p>
+        {seedPack && <p className="mt-3 inline-block rounded-full bg-night-3 ring-1 ring-gold/40 text-gold-soft px-4 py-1.5 text-sm">هنبدأ بنفس اللي سمعته: {seedPack.label} — وتقدر تغيّره من تحت</p>}
+      </div>
+
+      <div className="flex justify-center gap-3 mb-6" role="tablist" aria-label="نوع الهدية">
+        {[['feeling', 'شعور بيعدّي بيه'], ['situation', 'موقف هو فيه']].map(([k, label]) => (
+          <button key={k} role="tab" aria-selected={kind === k} onClick={() => chooseKind(k)}
+            className={`rounded-full px-6 py-3.5 font-bold min-h-[52px] transition ${kind === k ? 'bg-gold text-night' : 'bg-night-3 ring-1 ring-white/15'}`}>{label}</button>
+        ))}
+      </div>
+
+      <div className="grid grid-cols-3 sm:grid-cols-4 gap-2.5 mb-8">
+        {list.map(p => (
+          <button key={p.id} onClick={() => { setSelId(p.id); setLink('') }} aria-pressed={selId === p.id}
+            className={`rounded-2xl px-3 py-3.5 min-h-[52px] text-base font-semibold font-display transition ${selId === p.id ? 'bg-gold/20 text-gold-soft ring-2 ring-gold' : 'bg-night-2 ring-1 ring-white/10 hover:ring-white/25'}`}>
+            <span className="inline-block w-2.5 h-2.5 rounded-full ms-1.5 align-middle" style={{ background: p.color }} />{p.label}
+          </button>
+        ))}
+      </div>
+
+      <div className="space-y-4">
+        <div>
+          <label htmlFor="gift-to" className="block mb-2 text-cream/80 font-semibold">اسم اللي هتبعتله <span className="text-gold-soft">*</span></label>
+          <input id="gift-to" value={to} onChange={e => { setTo(e.target.value); setErr(false); setLink('') }} maxLength={30}
+            placeholder="مثال: أحمد" className={inputCls} />
+          {err && <p className="mt-2 text-gold-soft">اكتب اسم اللي هتبعتله الأول — الهدية بتوصل باسمه.</p>}
+        </div>
+        <div>
+          <label htmlFor="gift-msg" className="block mb-2 text-cream/80 font-semibold">رسالة منك <span className="text-cream/50 font-normal">(اختياري)</span></label>
+          <input id="gift-msg" value={msg} onChange={e => { setMsg(e.target.value); setLink('') }} maxLength={140}
+            placeholder="مثال: سمعتها وافتكرتك… ربنا يطمّن قلبك" className={inputCls} />
+        </div>
+        <div>
+          <label htmlFor="gift-from" className="block mb-2 text-cream/80 font-semibold">اسمك <span className="text-cream/50 font-normal">(اختياري — هيظهر «من: اسمك»)</span></label>
+          <input id="gift-from" value={from} onChange={e => { setFrom(e.target.value); setLink('') }} maxLength={30}
+            placeholder="اسمك أو لقب يعرفه بيك" className={inputCls} />
+        </div>
+      </div>
+
+      <div className="text-center mt-8">
+        <motion.button whileTap={{ scale: 0.96 }} onClick={make} className="rounded-full px-8 py-4 bg-gold text-night font-bold text-lg min-h-[56px]">
+          جهّز لينك الهدية
+        </motion.button>
+      </div>
+
+      <AnimatePresence>
+        {link && (
+          <motion.div initial={{ opacity: 0, y: reduce ? 0 : 14 }} animate={{ opacity: 1, y: 0 }} exit={{ opacity: 0 }} transition={{ duration: 0.6, ease: 'easeOut' }}
+            className="mt-8 rounded-3xl glass p-5 sm:p-6">
+            <p className="text-center text-gold-soft font-display font-bold text-lg mb-1">هديتك جاهزة</p>
+            <p className="text-center text-cream/65 mb-4">اللينك نفسه فيه الهدية — اللي يفتحه هيلاقيها مستنياه باسمه.</p>
+            <input readOnly value={link} dir="ltr" onFocus={e => e.target.select()} aria-label="لينك الهدية"
+              className="w-full rounded-2xl bg-night px-4 py-3.5 text-sm text-left outline-none ring-1 ring-gold/40 text-cream/85 min-h-[52px]" />
+            <div className="flex flex-wrap justify-center gap-3 mt-5">
+              <a href={`https://wa.me/?text=${waText}`} target="_blank" rel="noreferrer"
+                className="inline-flex items-center gap-2 rounded-full px-6 py-3.5 bg-[#1FA855] text-white font-bold min-h-[52px]">
+                <MessageCircle size={20} /> ابعتها واتساب
+              </a>
+              <motion.button whileTap={{ scale: 0.95 }} onClick={copy} aria-live="polite"
+                className={`inline-flex items-center gap-2 rounded-full px-6 py-3.5 ring-1 font-bold min-h-[52px] transition ${copied ? 'bg-gold/20 ring-gold/70 text-gold-soft' : 'bg-night-3 ring-white/15'}`}>
+                {copied ? <Check size={19} className="text-gold" /> : <Copy size={19} />} {copied ? 'اتنسخ — ابعته في أي مكان' : 'انسخ اللينك'}
+              </motion.button>
+            </div>
+          </motion.div>
+        )}
+      </AnimatePresence>
+
+      <div className="text-center mt-10">
+        <button onClick={onHome} className="rounded-full px-7 py-4 bg-night-2 ring-1 ring-white/15 min-h-[56px]">ارجع للبداية</button>
+      </div>
+    </div>
+  )
+}
+
 export default function App() {
   const reduce = useReducedMotion()
-  const [screen, setScreen] = useState('home')
+  const [giftData] = useState(() => parseGift()) // هدية واصلة في اللينك؟ بتتفتح قبل أي حاجة
+  const [screen, setScreen] = useState(() => (giftData ? 'gift' : 'home'))
+  const [giftSeed, setGiftSeed] = useState(null) // حزمة جاهزة لشاشة الإرسال (من شاشة الحزمة)
+  const [sessionsDone, setSessionsDone] = useState(() => load('qalbik.sessions', 0))
+  const [installEvent, setInstallEvent] = useState(null)
+  const [installDismissed, setInstallDismissed] = useState(() => load('qalbik.installDismissed', false))
+  const [showIosHelp, setShowIosHelp] = useState(false)
+  const [standalone] = useState(() => isStandaloneMode())
   const [pack, setPack] = useState(null) // حزمة شعور أو موقف — نفس الشاشات للاتنين
   const [intensity, setIntensity] = useState(null) // 'light' | 'heavy' | 'heaviest' للمشاعر بس
   const [sessionKeys, setSessionKeys] = useState([]) // مقاطع جلسة الاستماع الحالية بالترتيب
@@ -481,6 +637,14 @@ export default function App() {
   const [savedVerses, setSavedVerses] = useState(() => load('qalbik.saved', []))
   const [large, setLarge] = useState(() => load('qalbik.large', false))
   const [par, setPar] = useState({ x: 0, y: 0 })
+
+  // حدث تثبيت الـ PWA: بنحتفظ بيه ونعرض زرارنا احنا في الوقت المناسب
+  useEffect(() => {
+    const onBIP = (e) => { e.preventDefault(); setInstallEvent(e) }
+    window.addEventListener('beforeinstallprompt', onBIP)
+    return () => window.removeEventListener('beforeinstallprompt', onBIP)
+  }, [])
+  useEffect(() => { save('qalbik.sessions', sessionsDone) }, [sessionsDone])
 
   useEffect(() => { save('qalbik.diary', diary) }, [diary])
   useEffect(() => { save('qalbik.saved', savedVerses) }, [savedVerses])
@@ -573,6 +737,7 @@ export default function App() {
 
   const answerCheck = (ans) => {
     setChecked(ans)
+    setSessionsDone(n => (typeof n === 'number' ? n : 0) + 1)
     if (ans === 'worse') setShowDeep(true)
     const isSit = pack.kind === 'situation'
     setDiary(d => [{
@@ -588,6 +753,22 @@ export default function App() {
   const isPassageSaved = (key) => savedVerses.some(s => s.kind === 'passage' && s.key === key)
   const toggleSavePassage = ({ key, label, refLabel }) => setSavedVerses(s => isPassageSaved(key) ? s.filter(x => !(x.kind === 'passage' && x.key === key)) : [{ kind: 'passage', key, label, refLabel, date: new Date().toISOString() }, ...s])
   const goHome = () => { try { speechSynthesis.cancel() } catch {}; setScreen('home'); setPack(null); setIntensity(null); setSessionKeys([]); setSentence(''); setNoMatch(false); window.scrollTo({ top: 0 }) }
+  // فتح شاشة إرسال الهدية — اختيارياً بنفس حزمة شاشة الطمأنينة الحالية
+  const openGiftSend = (seedPack) => {
+    setGiftSeed(seedPack ? { kind: seedPack.kind === 'situation' ? 'situation' : 'feeling', id: seedPack.id } : null)
+    setScreen('gift-send'); window.scrollTo({ top: 0 })
+  }
+  // الخروج من شاشة الهدية الواصلة: بنشيل باراميتر الهدية من اللينك وبنرجع للرئيسية
+  const leaveGift = () => { try { window.history.replaceState({}, '', window.location.pathname) } catch {}; goHome() }
+  // تثبيت التطبيق: حدث المتصفح لو موجود، وتعليمات آيفون لو سفاري iOS
+  const installable = !standalone && (!!installEvent || isIOSDevice())
+  const doInstall = async () => {
+    if (installEvent) {
+      try { installEvent.prompt(); const r = await installEvent.userChoice; if (r?.outcome === 'accepted') setInstallEvent(null) } catch {}
+    } else if (isIOSDevice()) setShowIosHelp(h => !h)
+  }
+  const dismissInstall = () => { setInstallDismissed(true); save('qalbik.installDismissed', true); setShowIosHelp(false) }
+  const showInstallBanner = installable && !installDismissed && sessionsDone >= 1
   const heroParallax = (e) => {
     if (reduce || e.pointerType !== 'mouse') return
     setPar({ x: (e.clientX / window.innerWidth - 0.5) * 10, y: (e.clientY / window.innerHeight - 0.5) * 8 })
@@ -613,6 +794,11 @@ export default function App() {
           <Heart size={22} fill={GOLD} className="text-gold" /> قلبك عامل ايه؟
         </button>
         <div className="flex items-center gap-2">
+          {installable && (
+            <button onClick={doInstall} className="flex items-center gap-1.5 rounded-full px-4 py-2.5 ring-1 ring-gold/50 text-gold-soft bg-night-2 min-h-[48px]" aria-label="ثبّت التطبيق على موبايلك">
+              <Download size={18} /> <span className="hidden sm:inline">ثبّت التطبيق</span>
+            </button>
+          )}
           <button onClick={() => setLarge(l => !l)} className={`flex items-center gap-1.5 rounded-full px-4 py-2.5 ring-1 transition min-h-[48px] ${large ? 'bg-gold text-night font-bold' : 'bg-night-2 ring-white/15'}`} aria-pressed={large} aria-label="خط كبير واستماع">
             <Type size={18} /> <span className="hidden sm:inline">خط كبير واستماع</span>
           </button>
@@ -626,6 +812,17 @@ export default function App() {
       </header>
 
       <main className="relative z-10 max-w-5xl mx-auto px-4 pb-40">
+        {showIosHelp && (
+          <div className="max-w-3xl mx-auto mt-2 mb-6 rounded-3xl glass p-5 sm:p-6 relative">
+            <button onClick={() => setShowIosHelp(false)} aria-label="اقفل التعليمات" className="absolute top-3 left-3 w-11 h-11 rounded-full bg-night-3 ring-1 ring-white/15 flex items-center justify-center"><X size={18} /></button>
+            <p className="font-display font-bold text-lg mb-2">تثبيت التطبيق على آيفون</p>
+            <ol className="text-cream/80 space-y-1.5 pe-2" style={{ lineHeight: 2 }}>
+              <li>١ — وانت في متصفح سفاري، دوس زرار «مشاركة» اللي تحت.</li>
+              <li>٢ — اختار «إضافة إلى الشاشة الرئيسية».</li>
+              <li>٣ — دوس «إضافة»… وهتلاقي «قلبك» على شاشتك، بيفتح حتى من غير نت.</li>
+            </ol>
+          </div>
+        )}
         <AnimatePresence mode="wait">
 
           {screen === 'home' && (
@@ -637,11 +834,25 @@ export default function App() {
                     style={{ background: 'radial-gradient(circle, rgba(201,162,75,.16) 0%, rgba(201,162,75,.05) 45%, transparent 70%)' }} />
                 </motion.div>
                 <motion.div animate={{ x: par.x, y: par.y }} transition={{ duration: 1.4, ease: 'easeOut' }} className="relative">
+                  <p className="text-gold-soft/90 text-lg sm:text-xl mb-4 font-display">{greetingNow()}، وأهلاً بيك</p>
                   <Ornament className="w-20 h-20 mx-auto mb-6 opacity-70" />
                   <h1 className="font-display font-bold" style={{ fontSize: 'clamp(2.4rem, 7vw, 4.2rem)', lineHeight: 1.4 }}>قلبك عامل <span className="shimmer-gold">ايه؟</span></h1>
                   <p className="mt-4 text-xl sm:text-2xl text-cream/75" style={{ lineHeight: 1.9 }}>قُلّنا حاسس بإيه… وخُد اللي يطمّن قلبك من القرآن والسنة</p>
                 </motion.div>
               </div>
+
+              {showInstallBanner && (
+                <motion.div initial={{ opacity: 0, y: reduce ? 0 : 14 }} animate={{ opacity: 1, y: 0 }} transition={{ duration: 0.7, ease: 'easeOut' }}
+                  className="max-w-3xl mx-auto mb-10 rounded-3xl glass p-5 flex flex-col sm:flex-row items-center gap-4 text-center sm:text-start relative">
+                  <span className="w-12 h-12 shrink-0 rounded-full bg-gold/15 ring-1 ring-gold/40 flex items-center justify-center"><Download size={24} className="text-gold" /></span>
+                  <div className="flex-1">
+                    <p className="font-display font-bold text-lg">خلّي «قلبك عامل ايه؟» على موبايلك</p>
+                    <p className="text-cream/70" style={{ lineHeight: 1.9 }}>ثبّته كتطبيق وافتحه في أي وقت — حتى من غير نت.</p>
+                  </div>
+                  <button onClick={doInstall} className="rounded-full px-6 py-3.5 bg-gold text-night font-bold min-h-[52px] shrink-0">ثبّت التطبيق</button>
+                  <button onClick={dismissInstall} aria-label="مش دلوقتي" className="absolute top-2 left-2 w-11 h-11 rounded-full flex items-center justify-center text-cream/60 hover:text-cream"><X size={18} /></button>
+                </motion.div>
+              )}
 
               <div className="grid grid-cols-2 sm:grid-cols-3 gap-3 sm:gap-4">
                 {FEELINGS.map((f, i) => (
@@ -674,6 +885,13 @@ export default function App() {
                   </div>
                 </div>
                 {noMatch && <p className="mt-4 text-center text-gold-soft">سمعتك، ومش متأكد من شعورك بالظبط — اختار أقرب كارت من فوق وهو هيوصّلك للي يطمّنك.</p>}
+              </div>
+
+              <div className="mt-8 max-w-3xl mx-auto rounded-3xl glass p-6 sm:p-7 text-center">
+                <span className="mx-auto mb-3 w-12 h-12 rounded-full bg-gold/15 ring-1 ring-gold/40 flex items-center justify-center"><Gift size={24} className="text-gold" /></span>
+                <h3 className="font-display font-bold text-xl mb-2">ابعت طمأنينة لحد بتحبه</h3>
+                <p className="text-cream/70 mb-5 max-w-md mx-auto" style={{ lineHeight: 2 }}>في حد في بالك دلوقتي؟ ابعتله مقطع يطمّنه باسمه — اللينك بيوصله والهدية جواه.</p>
+                <button onClick={() => openGiftSend(null)} className="rounded-full px-7 py-4 bg-gold text-night font-bold min-h-[56px]">ابعتلهم اللي يطمّنهم</button>
               </div>
 
               <p className="mt-10 text-center text-cream/55 text-sm max-w-xl mx-auto" style={{ lineHeight: 2 }}>
@@ -829,6 +1047,7 @@ export default function App() {
                     {pack.kind !== 'situation' && (
                       <button onClick={anotherPassage} className="rounded-full px-6 py-3 bg-gold text-night font-bold min-h-[52px]">اسمع مقطع تاني</button>
                     )}
+                    <button onClick={() => openGiftSend(pack)} className="inline-flex items-center gap-2 rounded-full px-6 py-3 bg-night-3 ring-1 ring-gold/50 text-gold-soft min-h-[52px]"><Gift size={19} /> ابعت اللي سمعته ده لحد</button>
                     {checked === 'same' && !showDeep && (
                       <button onClick={() => setShowDeep(true)} className="rounded-full px-6 py-3 bg-night-3 ring-1 ring-gold/50 text-gold-soft min-h-[52px]">ورّيني آية تانية أعمق</button>
                     )}
@@ -836,6 +1055,44 @@ export default function App() {
                   </div>
                 </motion.section>
               )}
+            </motion.div>
+          )}
+
+          {screen === 'gift' && giftData && (
+            <motion.div key="gift" initial={{ opacity: 0, y: 18 }} animate={{ opacity: 1, y: 0 }} exit={{ opacity: 0, transition: SCREEN_OUT }} transition={SCREEN_IN} className="pt-8 max-w-3xl mx-auto space-y-8">
+              <div className="text-center">
+                <Ornament className="w-16 h-16 mx-auto mb-5 opacity-70" />
+                <h2 className="font-display font-bold" style={{ fontSize: 'clamp(1.9rem, 5.5vw, 3rem)', lineHeight: 1.5 }}>يا {giftData.to}،</h2>
+                <p className="mt-3 text-xl text-cream/85" style={{ lineHeight: 2 }}>حد بيحبك باعتلك دي عشان حاسس بيك</p>
+                {giftData.from && <p className="mt-2 text-gold-soft text-lg">من: {giftData.from}</p>}
+                {giftData.msg && (
+                  <div className="mt-6 max-w-xl mx-auto rounded-3xl glass px-6 py-5">
+                    <p className="text-lg text-cream/90" style={{ lineHeight: 2 }}>«{giftData.msg}»</p>
+                  </div>
+                )}
+                <p className="mt-7 text-cream/70 text-lg">وسايبلك الآيات دي تطمّنك — شغّلها واسمعها على مهلك:</p>
+              </div>
+
+              <Reveal delay={0.05}>
+                <PassageBlock passageKey={giftData.pack.passageKey} feelingLabel={giftData.pack.label}
+                  saved={isPassageSaved(giftData.pack.passageKey)} onToggleSave={toggleSavePassage} onShare={shareVerseCard} />
+              </Reveal>
+
+              <Reveal delay={0.18}><DhikrCounter dhikr={giftData.pack.dhikr} dua={giftData.pack.dua} /></Reveal>
+
+              <section className="text-center pt-2 pb-4">
+                <div className="flex flex-wrap justify-center gap-3">
+                  <button onClick={leaveGift} className="rounded-full px-7 py-4 font-bold bg-gold text-night min-h-[56px]">شكراً، وصلت</button>
+                  <button onClick={leaveGift} className="rounded-full px-7 py-4 bg-night-3 ring-1 ring-gold/50 text-gold-soft min-h-[56px]">وانت، قلبك عامل ايه؟</button>
+                </div>
+                <p className="mt-4 text-cream/55 text-sm">الهدية دي اتبعتتلك بلينك خاص — من غير حساب ومن غير ما حد يشوف حاجة عنك.</p>
+              </section>
+            </motion.div>
+          )}
+
+          {screen === 'gift-send' && (
+            <motion.div key="gift-send" initial={{ opacity: 0, y: 18 }} animate={{ opacity: 1, y: 0 }} exit={{ opacity: 0, transition: SCREEN_OUT }} transition={SCREEN_IN}>
+              <GiftSendScreen seed={giftSeed} onHome={goHome} reduce={reduce} />
             </motion.div>
           )}
 

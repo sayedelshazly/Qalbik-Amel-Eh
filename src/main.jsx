@@ -19,3 +19,14 @@ createRoot(document.getElementById('root')).render(
     <App />
   </StrictMode>,
 )
+
+// تسجيل الـ Service Worker (PWA) — على http(s) بس وفي بناء الإنتاج بس،
+// ولو فشل أو المتصفح مش بيدعمه الموقع بيكمل عادي من غير أي خطأ.
+// وده بيخلي فتح نسخة الـ zip من file:// شغالة زي ما هي (من غير SW).
+try {
+  if (import.meta.env.PROD && 'serviceWorker' in navigator && /^https?:$/.test(window.location.protocol)) {
+    window.addEventListener('load', () => {
+      navigator.serviceWorker.register('./sw.js').catch(() => {})
+    })
+  }
+} catch {}
