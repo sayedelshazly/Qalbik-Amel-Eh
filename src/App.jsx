@@ -15,6 +15,7 @@ import {
   RECITERS, DEFAULT_RECITER, reciterName, audioFor, ayahSeconds, passageSeconds,
   PLAYLISTS, playlistSeconds,
 } from './data/feelings'
+import { renderStoryImage, downloadBlob, canShareFiles, shareBlob } from './share-story'
 
 const AR_DIGITS = '٠١٢٣٤٥٦٧٨٩'
 const toAr = (n) => String(n).replace(/\d/g, (d) => AR_DIGITS[d])
@@ -247,7 +248,7 @@ function VerseBlock({ verseRef, feelingLabel, saved, onToggleSave, onShare, show
           </motion.button>
           <motion.button whileTap={{ scale: 0.95 }} onClick={doShare} className={`flex items-center gap-2 rounded-full px-5 py-3 ring-1 transition min-h-[52px] ${shared ? 'bg-gold/20 ring-gold/70 text-gold-soft' : 'bg-night-3 ring-white/15 hover:ring-gold/60'}`} aria-live="polite">
             {shared ? <Check size={19} className="text-gold" /> : <Share2 size={19} />}
-            {shared ? 'اتنزّلت — ابعتها لحد يطمّن' : 'نزّلها كارت وابعته لحد'}
+            {shared ? 'الصورة جاهزة — ابعتها لحد يطمّن' : 'شاركها صورة ستوري'}
           </motion.button>
           <motion.button whileTap={{ scale: 0.95 }} onClick={() => setPlayKey(k => k + 1)} className="flex items-center gap-2 rounded-full px-5 py-3 bg-night-3 ring-1 ring-white/15 hover:ring-gold/60 transition min-h-[52px]">
             <Sparkles size={19} /> الآية كلمة كلمة تاني
@@ -447,7 +448,7 @@ function PassageBlock({ passageKey, feelingLabel, saved, onToggleSave, onShare, 
           </motion.button>
           <motion.button whileTap={{ scale: 0.95 }} onClick={doShare} className={`flex items-center gap-2 rounded-full px-5 py-3 ring-1 transition min-h-[52px] ${shared ? 'bg-gold/20 ring-gold/70 text-gold-soft' : 'bg-night-3 ring-white/15 hover:ring-gold/60'}`} aria-live="polite">
             {shared ? <Check size={19} className="text-gold" /> : <Share2 size={19} />}
-            {shared ? 'اتنزّلت — ابعتها لحد يطمّن' : 'نزّل الآية المحورية كارت وابعته لحد'}
+            {shared ? 'الصورة جاهزة — ابعتها لحد يطمّن' : 'شارك الآية صورة ستوري'}
           </motion.button>
         </div>
       </div>
@@ -720,40 +721,92 @@ function DhikrCounter({ dhikr, dua }) {
   )
 }
 
-function shareVerseCard(verse, feelingLabel) {
-  const canvas = document.createElement('canvas')
-  canvas.width = 1080; canvas.height = 1350
-  const ctx = canvas.getContext('2d')
-  ctx.fillStyle = '#0B1426'; ctx.fillRect(0, 0, 1080, 1350)
-  ctx.strokeStyle = GOLD; ctx.lineWidth = 3; ctx.strokeRect(36, 36, 1008, 1278)
-  ctx.lineWidth = 1; ctx.strokeRect(56, 56, 968, 1238)
-  ctx.save(); ctx.translate(540, 190); ctx.strokeStyle = GOLD; ctx.globalAlpha = 0.8; ctx.lineWidth = 3
-  for (const r of [0, Math.PI / 4]) { ctx.save(); ctx.rotate(r); ctx.strokeRect(-52, -52, 104, 104); ctx.restore() }
-  ctx.beginPath(); ctx.arc(0, 0, 20, 0, Math.PI * 2); ctx.stroke(); ctx.restore(); ctx.globalAlpha = 1
-  ctx.fillStyle = '#F5EFE0'; ctx.textAlign = 'center'
-  ctx.font = '34px "IBM Plex Sans Arabic", sans-serif'
-  ctx.fillText(feelingLabel ? `للي حاسس إنه ${feelingLabel}…` : 'آية تطمّن قلبك', 540, 330)
-  const words = verse.text.split(' ')
-  ctx.fillStyle = '#E3C98A'
-  let size = 68
-  const wrap = (fs) => {
-    ctx.font = `${fs}px "Amiri Quran", serif`
-    const lines = []; let line = ''
-    for (const w of words) { const t = line ? line + ' ' + w : w; if (ctx.measureText(t).width > 880 && line) { lines.push(line); line = w } else line = t }
-    if (line) lines.push(line); return lines
+// شيت مشاركة الآية كصورة ستوري 1080×1920 — معاينة حقيقية + تنزيل + مشاركة لو المتصفح بيدعمها
+function StoryShareSheet({ data, onClose }) {
+  const reduce = useReducedMotion()
+  const [state, setState] = useState({ status: 'working' })
+  const closeRef = useRef(null)
+
+  useEffect(() => {
+    let alive = true
+    let url = ''
+    setState({ status: 'working' })
+    renderStoryImage({ verse: data.verse, feelingLabel: data.feelingLabel })
+      .then(({ blob, filename }) => {
+        if (!alive) return
+        url = URL.createObjectURL(blob)
+        setState({ status: 'ready', blob, filename, url, canShare: canShareFiles(blob) })
+      })
+      .catch(() => { if (alive) setState({ status: 'error' }) })
+    return () => { alive = false; if (url) URL.revokeObjectURL(url) }
+  }, [data])
+
+  useEffect(() => {
+    const onKey = (e) => { if (e.key === 'Escape') onClose() }
+    window.addEventListener('keydown', onKey)
+    const t = setTimeout(() => closeRef.current?.focus(), 60)
+    return () => { window.removeEventListener('keydown', onKey); clearTimeout(t) }
+  }, [onClose])
+
+  const doShare = async () => {
+    try { await shareBlob(state.blob, state.filename, 'آية تطمّن قلبك — من «قلبك عامل ايه؟»') }
+    catch { /* المستخدم قفل الشيت — مفيش حاجة نعملها */ }
   }
-  let lines = wrap(size)
-  while (lines.length > 7 && size > 40) { size -= 6; lines = wrap(size) }
-  lines.forEach((l, i) => ctx.fillText(l, 540, 480 + i * (size * 1.9)))
-  const yEnd = 480 + lines.length * (size * 1.9)
-  ctx.fillStyle = '#F5EFE0'; ctx.font = '40px "Amiri Quran", serif'
-  ctx.fillText(`${verse.surahName} · الآية ${verse.ayah}`, 540, Math.min(yEnd + 40, 1080))
-  ctx.fillStyle = GOLD; ctx.font = 'bold 46px "El Messiri", "IBM Plex Sans Arabic", sans-serif'
-  ctx.fillText('قلبك عامل ايه؟', 540, 1200)
-  ctx.fillStyle = 'rgba(245,239,224,.6)'; ctx.font = '28px "IBM Plex Sans Arabic", sans-serif'
-  ctx.fillText('قُلّنا حاسس بإيه… وخُد اللي يطمّن قلبك', 540, 1255)
-  const a = document.createElement('a')
-  a.download = 'qalbik-verse.png'; a.href = canvas.toDataURL('image/png'); a.click()
+
+  return (
+    <motion.div className="fixed inset-0 z-[70] flex items-center justify-center px-4 py-6"
+      initial={{ opacity: 0 }} animate={{ opacity: 1 }} exit={{ opacity: 0 }} transition={{ duration: reduce ? 0.15 : 0.35 }}
+      role="dialog" aria-modal="true" aria-label="صورة الآية جاهزة للمشاركة">
+      <button aria-label="اقفل" onClick={onClose} className="absolute inset-0 bg-night/85" style={{ backdropFilter: 'blur(6px)' }} />
+      <motion.div initial={{ y: reduce ? 0 : 24, opacity: 0 }} animate={{ y: 0, opacity: 1 }} transition={{ duration: reduce ? 0.15 : 0.5, ease: 'easeOut' }}
+        className="relative w-full max-w-md rounded-3xl glass p-5 max-h-[92vh] overflow-y-auto">
+        <button ref={closeRef} onClick={onClose} aria-label="اقفل صورة المشاركة"
+          className="absolute top-3 left-3 w-11 h-11 rounded-full bg-night-3 ring-1 ring-white/15 flex items-center justify-center z-10">
+          <X size={18} />
+        </button>
+        <p className="text-center text-gold-soft font-display font-bold text-xl mt-1 mb-1">صورتك جاهزة</p>
+        <p className="text-center text-cream/65 text-sm mb-4">مقاس الستوري ١٠٨٠×١٩٢٠ — فيها الآية ومرجعها وعلامة الموقع</p>
+
+        {state.status === 'working' && (
+          <div className="h-64 rounded-2xl bg-night/60 ring-1 ring-white/10 flex flex-col items-center justify-center gap-3" aria-live="polite">
+            <motion.span animate={reduce ? {} : { rotate: 360 }} transition={{ duration: 1.6, repeat: Infinity, ease: 'linear' }}
+              className="w-9 h-9 rounded-full border-2 border-gold/30 border-t-gold" />
+            <p className="text-cream/70">بنجهّز الصورة…</p>
+          </div>
+        )}
+
+        {state.status === 'error' && (
+          <div className="rounded-2xl bg-night/60 ring-1 ring-white/10 p-5 text-center" aria-live="polite">
+            <p className="text-cream/85 mb-2">معلش، المتصفح ده مش راضي يولّد الصورة.</p>
+            <p className="text-cream/60 text-sm">جرّب تفتح الموقع من كروم أو سفاري، أو احفظ الآية من الشاشة نفسها.</p>
+          </div>
+        )}
+
+        {state.status === 'ready' && (
+          <>
+            <div className="rounded-2xl overflow-hidden ring-1 ring-gold/30 bg-night flex items-center justify-center">
+              <img src={state.url} alt="صورة الآية بحجم الستوري" className="block w-full h-auto max-h-[58vh] object-contain" />
+            </div>
+            <div className="mt-5 space-y-3">
+              <motion.button whileTap={{ scale: 0.97 }} onClick={() => downloadBlob(state.blob, state.filename)}
+                className="w-full flex items-center justify-center gap-2 rounded-full px-6 py-4 bg-gold text-night font-bold min-h-[56px]">
+                <Download size={20} /> نزّل الصورة على جهازك
+              </motion.button>
+              {state.canShare && (
+                <motion.button whileTap={{ scale: 0.97 }} onClick={doShare}
+                  className="w-full flex items-center justify-center gap-2 rounded-full px-6 py-4 bg-night-3 ring-1 ring-gold/50 text-gold-soft font-bold min-h-[56px]">
+                  <Share2 size={20} /> شاركها على طول
+                </motion.button>
+              )}
+              <p className="text-center text-cream/55 text-sm" style={{ lineHeight: 1.9 }}>
+                لو الصورة فتحت لوحدها على الآيفون، اضغط عليها مطوّلاً واختار «حفظ في الصور».
+              </p>
+            </div>
+          </>
+        )}
+      </motion.div>
+    </motion.div>
+  )
 }
 
 function FeelingCard({ f, i, onPick, reduce }) {
@@ -941,6 +994,8 @@ export default function App() {
   const [savedVerses, setSavedVerses] = useState(() => load('qalbik.saved', []))
   const [large, setLarge] = useState(() => load('qalbik.large', false))
   const [par, setPar] = useState({ x: 0, y: 0 })
+  // صورة الآية بحجم الستوري: { verse, feelingLabel } — بتفتح شيت فيه المعاينة والتنزيل
+  const [story, setStory] = useState(null)
 
   // حدث تثبيت الـ PWA: بنحتفظ بيه ونعرض زرارنا احنا في الوقت المناسب
   useEffect(() => {
@@ -1082,6 +1137,7 @@ export default function App() {
   const feelingOf = (id) => FEELINGS.find(f => f.id === id)
   const situationOf = (id) => SITUATIONS.find(s => s.id === id)
   const packColorOf = (e) => (e.kind === 'situation' ? situationOf(e.situationId)?.color : feelingOf(e.feelingId)?.color) || GOLD
+  const openStory = (verse, feelingLabel) => setStory({ verse, feelingLabel, id: Date.now() })
   const openLibrary = (plId) => { setLibrarySeed(plId || null); setScreen('library'); window.scrollTo({ top: 0 }) }
   const navItems = [
     { id: 'home', label: 'الرئيسية', Icon: Home, active: !['diary', 'saved', 'library'].includes(screen), go: goHome },
@@ -1316,7 +1372,7 @@ export default function App() {
                 <div className="space-y-8">
                   {sessionKeys.slice(0, sessionIdx + 1).map((k, i) => (
                     <PassageBlock key={`${k}-${i}`} passageKey={k} feelingLabel={pack.label}
-                      saved={isPassageSaved(k)} onToggleSave={toggleSavePassage} onShare={shareVerseCard}
+                      saved={isPassageSaved(k)} onToggleSave={toggleSavePassage} onShare={openStory}
                       autoStart={i > 0} onComplete={i === sessionIdx ? onPassageComplete : undefined}
                       reciter={reciter} onReciterChange={setReciter} />
                   ))}
@@ -1360,8 +1416,8 @@ export default function App() {
                 {showDeep && (
                   <motion.div initial={{ opacity: 0, y: 20 }} animate={{ opacity: 1, y: 0 }} transition={SCREEN_IN}>
                     {pack.deepPassageKey
-                      ? <PassageBlock passageKey={pack.deepPassageKey} feelingLabel={pack.label} saved={isPassageSaved(pack.deepPassageKey)} onToggleSave={toggleSavePassage} onShare={shareVerseCard} showDeep reciter={reciter} onReciterChange={setReciter} />
-                      : <VerseBlock verseRef={pack.deepRef} feelingLabel={pack.label} saved={isSaved(pack.deepRef)} onToggleSave={(v) => toggleSave(v, pack.label)} onShare={shareVerseCard} showDeep reciter={reciter} onReciterChange={setReciter} />}
+                      ? <PassageBlock passageKey={pack.deepPassageKey} feelingLabel={pack.label} saved={isPassageSaved(pack.deepPassageKey)} onToggleSave={toggleSavePassage} onShare={openStory} showDeep reciter={reciter} onReciterChange={setReciter} />
+                      : <VerseBlock verseRef={pack.deepRef} feelingLabel={pack.label} saved={isSaved(pack.deepRef)} onToggleSave={(v) => toggleSave(v, pack.label)} onShare={openStory} showDeep reciter={reciter} onReciterChange={setReciter} />}
                   </motion.div>
                 )}
               </AnimatePresence>
@@ -1410,7 +1466,7 @@ export default function App() {
 
               <Reveal delay={0.05}>
                 <PassageBlock passageKey={giftData.pack.passageKey} feelingLabel={giftData.pack.label}
-                  saved={isPassageSaved(giftData.pack.passageKey)} onToggleSave={toggleSavePassage} onShare={shareVerseCard}
+                  saved={isPassageSaved(giftData.pack.passageKey)} onToggleSave={toggleSavePassage} onShare={openStory}
                   reciter={reciter} onReciterChange={setReciter} />
               </Reveal>
 
@@ -1481,8 +1537,8 @@ export default function App() {
               ) : (
                 <div className="space-y-8">
                   {savedVerses.map((s, i) => (<Reveal key={s.kind === 'passage' ? `p-${s.key}` : `v-${s.ref}`} delay={i * 0.08}>{s.kind === 'passage'
-                    ? (getPassage(s.key) ? <PassageBlock key={s.key} passageKey={s.key} feelingLabel={s.label} saved onToggleSave={toggleSavePassage} onShare={shareVerseCard} reciter={reciter} onReciterChange={setReciter} /> : null)
-                    : (getVerse(s.ref) ? <VerseBlock key={s.ref} verseRef={s.ref} feelingLabel={s.label} saved onToggleSave={(vv) => toggleSave(vv, s.label)} onShare={shareVerseCard} reciter={reciter} onReciterChange={setReciter} /> : null)}</Reveal>))}
+                    ? (getPassage(s.key) ? <PassageBlock key={s.key} passageKey={s.key} feelingLabel={s.label} saved onToggleSave={toggleSavePassage} onShare={openStory} reciter={reciter} onReciterChange={setReciter} /> : null)
+                    : (getVerse(s.ref) ? <VerseBlock key={s.ref} verseRef={s.ref} feelingLabel={s.label} saved onToggleSave={(vv) => toggleSave(vv, s.label)} onShare={openStory} reciter={reciter} onReciterChange={setReciter} /> : null)}</Reveal>))}
                 </div>
               )}
               <div className="text-center mt-10"><button onClick={goHome} className="rounded-full px-7 py-4 bg-night-2 ring-1 ring-white/15 min-h-[56px]">ارجع للبداية</button></div>
@@ -1505,6 +1561,10 @@ export default function App() {
           ))}
         </div>
       </nav>
+
+      <AnimatePresence>
+        {story && <StoryShareSheet key={story.id} data={story} onClose={() => setStory(null)} />}
+      </AnimatePresence>
 
       <footer className="relative z-10 border-t border-white/5 pt-6 pb-32 text-center text-sm text-cream/50 px-4" style={{ lineHeight: 2 }}>
         قلبك عامل ايه؟ — نصوص القرآن من المصحف الإلكتروني (alquran.cloud · الرسم العثماني)، التفسير: التفسير الميسّر، التلاوات: مشاري راشد العفاسي ومحمود خليل الحصري ومحمد صديق المنشاوي وماهر المعيقلي، والأحاديث بمصادرها المذكورة مع كل حديث.
