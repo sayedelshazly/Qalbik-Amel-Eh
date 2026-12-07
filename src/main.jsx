@@ -12,7 +12,13 @@ import '@fontsource/ibm-plex-sans-arabic/arabic-600.css'
 import '@fontsource/ibm-plex-sans-arabic/arabic-700.css'
 import '@fontsource/amiri-quran/arabic-400.css'
 import './index.css'
+import './design-v2.css'
 import App from './App.jsx'
+
+// design v2: art direction for the landing screen (?dir=b)
+try {
+  if (new URLSearchParams(window.location.search).get('dir') === 'b') document.documentElement.dataset.dir = 'b'
+} catch {}
 
 createRoot(document.getElementById('root')).render(
   <StrictMode>
