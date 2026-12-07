@@ -1,4 +1,5 @@
 import verses from './verses.json'
+import reciterDurations from './durations.json'
 
 // كل نصوص الآيات والتفسير والتلاوة في verses.json اتجلبت وقت البناء من alquran.cloud
 // (quran-uthmani + ar.muyassar + ar.alafasy) واتثبتت هنا — مفيش أي محتوى ديني بيتولّد وقت التشغيل.
@@ -6,6 +7,69 @@ import verses from './verses.json'
 
 export const getVerse = (ref) => verses.verses[ref]
 export const getPassage = (key) => verses.passages[key]
+
+// ===== اختيار القارئ =====
+// أربع تلاوات من alquran.cloud على نفس نمط الـ CDN. اتحقق وقت البناء (scripts/fetch-reciters.mjs)
+// إن كل آية مستخدمة في الموقع (159 رقم آية عالمي) ليها ملف عند كل قارئ من الأربعة — 159/159 لكل قارئ.
+// مدد العفاسي مثبّتة جوه verses.json، ومدد الباقيين في durations.json (من حجم الملف بمعدل البت الفعلي لكل قارئ).
+export const RECITERS = [
+  { id: 'ar.alafasy', name: 'مشاري راشد العفاسي' },
+  { id: 'ar.husary', name: 'محمود خليل الحصري' },
+  { id: 'ar.minshawi', name: 'محمد صديق المنشاوي' },
+  { id: 'ar.mahermuaiqly', name: 'ماهر المعيقلي' },
+]
+export const DEFAULT_RECITER = 'ar.alafasy'
+export const reciterName = (id) => (RECITERS.find(r => r.id === id) || RECITERS[0]).name
+// رابط صوت الآية بصوت القارئ المختار (بنبدّل اسم الإصدار في نفس رابط الـ CDN)
+export const audioFor = (audio, reciter) => (audio || '').replace(/\/ar\.[a-z]+\//, `/${reciter}/`)
+export const globalNumOf = (audio) => { const m = /\/(\d+)\.mp3$/.exec(audio || ''); return m ? m[1] : null }
+// مدة الآية بثواني عند القارئ المختار — بتقود كشف الكلمات كلمة كلمة وشريط التقدم
+export const ayahSeconds = (ayah, reciter) => {
+  if (!reciter || reciter === DEFAULT_RECITER) return ayah.seconds
+  const n = globalNumOf(ayah.audio)
+  const s = n ? reciterDurations[reciter]?.[n] : null
+  return typeof s === 'number' ? s : ayah.seconds
+}
+export const passageSeconds = (passage, reciter) =>
+  passage.ayat.reduce((sum, a) => sum + ayahSeconds(a, reciter), 0)
+
+// ===== مكتبة السكينة: بلاي ليستس استماع من مقاطع verses.json نفسها =====
+// مفيش أي محتوى جديد هنا — مفاتيح مقاطع موجودة أصلاً، مترتبة على ثيمات أوقات اليوم.
+// الاستماع للمكتبة مش جلسة طمأنينة: لا بيكتب في الدفتر ولا بيأثر في تتبّع المقاطع اللي اتسمعت.
+export const PLAYLISTS = [
+  {
+    id: 'sleep', title: 'قبل النوم', icon: 'moon', color: '#8FA8C9',
+    desc: 'آيات تهدّي القلب وتسلّمه لليلة هادية',
+    keys: ['anxious', 'tired', 'sad', 'lonely', 'bored', 'tired:3'],
+  },
+  {
+    id: 'morning', title: 'أول ما أصحى', icon: 'sunrise', color: '#D9A05B',
+    desc: 'بداية يوم على ذكر وهدى وشكر',
+    keys: ['lost', 'grateful:deep', 'futoor:3', 'bored:deep', 'lazy', 'grateful'],
+  },
+  {
+    id: 'exam', title: 'قبل الامتحان والمقابلات', icon: 'exam', color: '#9DB4D0',
+    desc: 'شرح صدر وتوفيق وتوكّل قبل اللحظة المهمة',
+    keys: ['sit:exam', 'sit:interview', 'anxious:deep', 'indecisive', 'afraid:deep', 'sit:waiting'],
+  },
+  {
+    id: 'road', title: 'في الطريق والسفر', icon: 'travel', color: '#7FB3C8',
+    desc: 'رفقة الطريق — دعاء سفر ومعيّة وحفظ',
+    keys: ['sit:travel', 'expat', 'lonely:3', 'expat:3', 'afraid:3'],
+  },
+  {
+    id: 'heavyday', title: 'بعد يوم تقيل', icon: 'cloudmoon', color: '#A8A3D1',
+    desc: 'تفريغ همّ اليوم على باب رحمة واسع',
+    keys: ['tired:deep', 'tired', 'frustrated', 'sad:3', 'guilty'],
+  },
+  {
+    id: 'joy', title: 'شكر وفرحة', icon: 'sun', color: '#C9A24B',
+    desc: 'لما القلب مليان — شكر يديم النعمة',
+    keys: ['grateful', 'grateful:deep', 'grateful:3', 'sit:wedding', 'sit:newborn', 'lost:3'],
+  },
+]
+export const playlistSeconds = (pl, reciter) =>
+  pl.keys.reduce((sum, k) => { const p = verses.passages[k]; return p ? sum + passageSeconds(p, reciter) : sum }, 0)
 
 export const FEELINGS = [
   {
