@@ -423,3 +423,40 @@ html[data-dir="b"] button[class*="h-[150px]"] > span:last-child{ font-size:.85re
   html[data-dir="b"] button[class*="sheen-host"] > span:last-child{ font-size:.8rem !important; }
   html:not([data-dir="b"]) main div:has(> div > h1)::before{ width:min(80vw,290px); height:min(80vw,290px); }
 }
+
+/* ---------- 18. polish pass ---------- */
+/* header chips: one edge only (the utility ring and my border were stacking) */
+header button{ box-shadow:none !important; }
+
+/* the feelings heading gets the same hairline as the h2s */
+main div.grid:has(> button[class*="sheen-host"])::before{
+  padding-bottom:.9rem;
+  background-image:linear-gradient(90deg,transparent,var(--gold),transparent);
+  background-repeat:no-repeat;
+  background-position:bottom center;
+  background-size:58px 1px;
+}
+
+/* direction «نور»: the ornament belongs to the hero, not to the text block */
+html[data-dir="b"] main div:has(> div > h1) > div:last-child{ position:static !important; z-index:auto !important; }
+html[data-dir="b"] main div:has(> div > h1) > div:last-child > *{ position:relative; z-index:1; }
+html[data-dir="b"] main div:has(> div > h1) svg.w-20{
+  position:absolute !important; z-index:0;
+  inset-inline-end:min(5vw,64px) !important; top:50% !important;
+  transform:translateY(-50%) !important;
+  width:min(21vw,190px) !important; height:min(21vw,190px) !important;
+  opacity:.3 !important;
+}
+html[data-dir="b"] main div:has(> div > h1) > div:last-child > p:last-child{ max-width:46ch; }
+html[data-dir="b"] main div.grid:has(> button[class*="sheen-host"]){ border-top:1px solid var(--line-2); padding-top:1rem; }
+html[data-dir="b"] main div.grid:has(> button[class*="sheen-host"])::before{ background-position:right bottom; }
+
+/* the index number replaces the sheen pseudo-element, which was a full-card overlay */
+html[data-dir="b"] button[class*="sheen-host"]::after{
+  position:static !important; inset:auto !important;
+  width:auto !important; height:auto !important;
+  background:none !important; transform:none !important;
+  content:counter(v2f, arabic-indic);
+  font-size:.7rem; color:var(--cream-3); flex:0 0 auto;
+  pointer-events:none;
+}
