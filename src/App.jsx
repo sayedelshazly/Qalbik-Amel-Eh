@@ -11,9 +11,13 @@ import {
   Globe, Wind, Lock, GitBranch, Stethoscope, Headphones, SkipBack, SkipForward, Sunrise,
 } from 'lucide-react'
 import {
+  syncConfigured, loadSyncMeta, saveSyncMeta, clearSyncMeta, connectWithCode,
+  pushState, pullState, mergeStates, downloadBackup, readBackupFile,
+} from './sync'
+import {
   FEELINGS, SITUATIONS, getVerse, getPassage, matchFeeling, poolSorted,
   RECITERS, DEFAULT_RECITER, reciterName, audioFor, ayahSeconds, passageSeconds,
-  PLAYLISTS, playlistSeconds,
+  PLAYLISTS, playlistSeconds, dailyVerseFor,
 } from './data/feelings'
 import { renderStoryImage, downloadBlob, canShareFiles, shareBlob } from './share-story'
 
@@ -59,6 +63,19 @@ const SCREEN_IN = { duration: 0.8, ease: [0.22, 1, 0.36, 1] }
 const SCREEN_OUT = { duration: 0.5, ease: 'easeOut' }
 const load = (k, fb) => { try { const v = localStorage.getItem(k); return v ? JSON.parse(v) : fb } catch { return fb } }
 const save = (k, v) => { try { localStorage.setItem(k, JSON.stringify(v)) } catch {} }
+
+// ===== آية اليوم + عدّاد الأيام المتتالية =====
+// التاريخ بيتحسب بالتوقيت المحلي بتاع الجهاز، والعدّاد بيتحفظ في qalbik.streak:
+// نفس اليوم = زي ما هو، اليوم اللي بعده = +1، وأي فجوة = يبدأ من 1 تاني.
+const dayKey = (d = new Date()) => `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, '0')}-${String(d.getDate()).padStart(2, '0')}`
+const bumpStreak = (prev) => {
+  const today = dayKey()
+  if (!prev || !prev.last) return { last: today, count: 1, best: 1 }
+  if (prev.last === today) return prev
+  const y = new Date(); y.setDate(y.getDate() - 1)
+  const count = prev.last === dayKey(y) ? (Number(prev.count) || 0) + 1 : 1
+  return { last: today, count, best: Math.max(count, Number(prev.best) || 0) }
+}
 
 // ===== ابعت طمأنينة لحد: الهدية بتسافر جوه اللينك نفسه (من غير أي باك إند) =====
 // صيغة اللينك: ?g=<base64url JSON> — الحمولة {to, k:'f'|'s', id, msg?, from?}
@@ -829,6 +846,184 @@ function DhikrCounter({ dhikr, dua }) {
   )
 }
 
+// لوحة المزامنة: كود سري انت اللي بتختاره، والبيانات بتتشفّر على الجهاز قبل ما تطلع
+function SyncPanel({ diary, saved, onMerge, onLinkedChange }) {
+  const [meta, setMeta] = useState(() => loadSyncMeta())
+  const [code, setCode] = useState('')
+  const [showCode, setShowCode] = useState(false)
+  const [busy, setBusy] = useState(false)
+  const [msg, setMsg] = useState(null)
+  const [err, setErr] = useState(null)
+  const fileRef = useRef(null)
+
+  const doSync = async (m) => {
+    if (!m) return
+    setBusy(true); setErr(null); setMsg(null)
+    try {
+      const remote = await pullState(m)
+      const merged = mergeStates({ diary, saved }, remote && remote.state)
+      onMerge(merged)
+      await pushState(m, merged)
+      const next = { ...m, lastSync: new Date().toISOString() }
+      saveSyncMeta(next); setMeta(next)
+      setMsg(`تمّت المزامنة — الدفتر: ${toAr(merged.diary.length)} إدخال، وآياتك: ${toAr(merged.saved.length)}`)
+    } catch (e) {
+      setErr(e && e.message ? e.message : 'حصلت مشكلة في المزامنة، جرّب تاني')
+    } finally { setBusy(false) }
+  }
+
+  const connect = async () => {
+    const c = code.trim()
+    if (c.length < 8) { setErr('اختار كود أطول شوية (8 حروف على الأقل) — الكود ده هو اللي بيحمي بياناتك'); return }
+    setBusy(true); setErr(null)
+    try {
+      const m = await connectWithCode(c)
+      saveSyncMeta(m); setMeta(m); setCode('')
+      if (onLinkedChange) onLinkedChange(true)
+      await doSync(m)
+    } catch (e) {
+      setErr(e && e.message ? e.message : 'مش قادر أربط الجهاز')
+      setBusy(false)
+    }
+  }
+
+  const disconnect = () => {
+    clearSyncMeta(); setMeta(null); setMsg(null); setErr(null)
+    if (onLinkedChange) onLinkedChange(false)
+    setMsg('اتفصل الجهاز — بياناتك اللي على الجهاز زي ما هي')
+  }
+
+  const doExport = () => {
+    downloadBackup({ diary, saved })
+    setMsg('نزّلنا نسخة من دفترك وآياتك كملف — تقدر تحتفظ بيها أو تحطها على جهاز تاني')
+  }
+
+  const doImport = async (file) => {
+    if (!file) return
+    setErr(null); setMsg(null)
+    try {
+      const incoming = await readBackupFile(file)
+      const merged = mergeStates({ diary, saved }, incoming)
+      onMerge(merged)
+      setMsg(`اتضاف من الملف: الدفتر بقى ${toAr(merged.diary.length)} إدخال، وآياتك ${toAr(merged.saved.length)}`)
+    } catch (e) {
+      setErr(e && e.message ? e.message : 'الملف مش مقروء')
+    }
+  }
+
+  const last = meta && meta.lastSync ? new Date(meta.lastSync).toLocaleString('ar-EG', { day: 'numeric', month: 'long', hour: 'numeric', minute: '2-digit' }) : null
+
+  return (
+    <section className="mt-12 rounded-3xl glass p-5 sm:p-6">
+      <h3 className="font-display font-bold text-xl flex items-center gap-2 mb-2"><CloudMoon size={20} className="text-gold" /> زامن بين أجهزتك</h3>
+      <p className="text-cream/65 text-sm leading-7">
+        دفترك وآياتك محفوظين على الجهاز ده لوحده. لو عايز تلاقيهم على موبايل تاني أو لابتوب، اربط الأجهزة بكود سري انت اللي بتختاره —
+        البيانات بتتشفّر على جهازك قبل ما تطلع، ومحدش بيشوفها غيرك.
+      </p>
+
+      {!syncConfigured && (
+        <p className="mt-4 rounded-2xl bg-night-3/70 ring-1 ring-gold/25 px-4 py-3 text-sm text-gold-soft leading-7">
+          المزامنة السحابية لسه محتاجة مفتاح المشروع من صاحب الموقع. لحد ساعتها، النسخة الاحتياطية بملف شغالة وممكن تنقل بيها دفترك وجهاز تاني.
+        </p>
+      )}
+
+      {syncConfigured && !meta && (
+        <div className="mt-4">
+          <label htmlFor="sync-code" className="block text-sm text-cream/70 mb-2">كود المزامنة (اكتب نفس الكود على كل أجهزتك)</label>
+          <div className="flex flex-wrap gap-2">
+            <input id="sync-code" type={showCode ? 'text' : 'password'} value={code} onChange={(e) => setCode(e.target.value)}
+              autoComplete="off" spellCheck={false} placeholder="مثال: قمر وردة ٢٠٢٦"
+              className="flex-1 min-w-[200px] rounded-full bg-night/70 ring-1 ring-white/15 px-4 py-3 text-cream placeholder:text-cream/35 min-h-[52px]" />
+            <button onClick={connect} disabled={busy} className="rounded-full px-6 py-3 bg-gold text-night font-bold min-h-[52px] disabled:opacity-60">
+              {busy ? 'باريط…' : 'اربط'}
+            </button>
+          </div>
+          <button onClick={() => setShowCode(v => !v)} className="mt-2 text-xs text-cream/55 underline">
+            {showCode ? 'خبّي الكود' : 'وريني الكود وأنا بكتب'}
+          </button>
+          <p className="mt-3 text-xs text-cream/45 leading-6">الكود مش بيتحفظ على أي سيرفر ومفيش استرجاع لو نسيته — خزّنه في مكان آمن.</p>
+        </div>
+      )}
+
+      {syncConfigured && meta && (
+        <div className="mt-4 rounded-2xl bg-night/50 p-4">
+          <p className="text-sm text-cream/70">متصل بكود: <span className="font-mono text-gold-soft">{meta.code}</span></p>
+          <p className="text-xs text-cream/50 mt-1">{last ? `آخر مزامنة: ${last}` : 'لسه ما اتعملتش مزامنة'}</p>
+          <div className="mt-3 flex flex-wrap gap-2">
+            <button onClick={() => doSync(meta)} disabled={busy} className="rounded-full px-5 py-3 bg-gold text-night font-bold min-h-[48px] disabled:opacity-60">
+              {busy ? 'باريط…' : 'زامن دلوقتي'}
+            </button>
+            <button onClick={disconnect} className="rounded-full px-5 py-3 bg-night-3 ring-1 ring-white/15 min-h-[48px]">افصل الجهاز</button>
+          </div>
+        </div>
+      )}
+
+      <div className="mt-4 flex flex-wrap gap-2">
+        <button onClick={doExport} className="inline-flex items-center gap-2 rounded-full px-5 py-3 bg-night-3 ring-1 ring-white/15 min-h-[48px]">
+          <Download size={17} /> نزّل نسخة احتياطية
+        </button>
+        <button onClick={() => fileRef.current && fileRef.current.click()} className="inline-flex items-center gap-2 rounded-full px-5 py-3 bg-night-3 ring-1 ring-white/15 min-h-[48px]">
+          <Download size={17} className="rotate-180" /> استورد نسخة
+        </button>
+        <input ref={fileRef} type="file" accept="application/json,.json" className="hidden"
+          onChange={(e) => { doImport(e.target.files && e.target.files[0]); e.target.value = '' }} />
+      </div>
+
+      {msg && <p className="mt-3 text-sm text-gold-soft" role="status">{msg}</p>}
+      {err && <p className="mt-3 text-sm text-red-300" role="alert">{err}</p>}
+    </section>
+  )
+}
+
+// شيت آية اليوم: النص كامل + معناها + تلاوة + حفظ + مشاركة
+function DailyVerseSheet({ verse, reciter, saved, onToggleSave, onShare, onClose }) {
+  const reduce = useReducedMotion()
+  const closeRef = useRef(null)
+  useEffect(() => {
+    const onKey = (e) => { if (e.key === 'Escape') onClose() }
+    window.addEventListener('keydown', onKey)
+    const t = setTimeout(() => closeRef.current?.focus(), 60)
+    return () => { window.removeEventListener('keydown', onKey); clearTimeout(t) }
+  }, [onClose])
+  if (!verse) return null
+  return (
+    <motion.div className="fixed inset-0 z-[70] flex items-center justify-center px-4 py-6"
+      initial={{ opacity: 0 }} animate={{ opacity: 1 }} exit={{ opacity: 0 }} transition={{ duration: reduce ? 0.15 : 0.35 }}
+      role="dialog" aria-modal="true" aria-label="آية النهارده">
+      <button aria-label="اقفل" onClick={onClose} className="absolute inset-0 bg-night/85" style={{ backdropFilter: 'blur(6px)' }} />
+      <motion.div initial={{ y: reduce ? 0 : 24, opacity: 0 }} animate={{ y: 0, opacity: 1 }} transition={{ duration: reduce ? 0.15 : 0.5, ease: 'easeOut' }}
+        className="relative w-full max-w-lg rounded-3xl glass p-5 sm:p-6 max-h-[92vh] overflow-y-auto">
+        <button ref={closeRef} onClick={onClose} aria-label="اقفل آية اليوم"
+          className="absolute top-3 left-3 w-11 h-11 rounded-full bg-night-3 ring-1 ring-white/15 flex items-center justify-center">
+          <X size={18} />
+        </button>
+        <p className="text-center text-gold font-display font-bold mb-4 mt-1">آية النهارده</p>
+        <p className="font-quran text-center text-gold-soft" style={{ fontSize: 'clamp(1.4rem,4.6vw,2rem)', lineHeight: 2.15 }} dir="rtl">{verse.text}</p>
+        <p className="text-center mt-4 text-cream/80 font-quran text-lg">{verse.surahName} · الآية {toAr(verse.ayah)}</p>
+        <div className="mt-5 rounded-2xl bg-night/60 p-3">
+          <audio controls src={audioFor(verse.audio, reciter)} preload="none" aria-label={`تلاوة الآية بصوت الشيخ ${reciterName(reciter)}`} />
+          <p className="text-center text-sm text-cream/60 mt-2">تلاوة: {reciterName(reciter)}</p>
+        </div>
+        <div className="mt-5">
+          <h3 className="text-gold font-semibold mb-2 flex items-center gap-2"><BookOpen size={18} /> معناها ببساطة</h3>
+          <p className="text-cream/90" style={{ lineHeight: 2 }}>{verse.tafsir}</p>
+          <p className="text-xs text-cream/55 mt-2">المصدر: التفسير الميسّر — مجمع الملك فهد</p>
+        </div>
+        <div className="mt-6 flex flex-wrap justify-center gap-3">
+          <button onClick={() => onToggleSave(verse)} aria-live="polite"
+            className="flex items-center gap-2 rounded-full px-5 py-3 bg-night-3 ring-1 ring-white/15 min-h-[52px]">
+            {saved ? <BookmarkCheck size={19} className="text-gold" /> : <Bookmark size={19} />}
+            {saved ? 'محفوظة في «آيات طمّنتني»' : 'احفظها في «آيات طمّنتني»'}
+          </button>
+          <button onClick={() => onShare(verse, null)} className="flex items-center gap-2 rounded-full px-5 py-3 bg-night-3 ring-1 ring-gold/50 text-gold-soft min-h-[52px]">
+            <Share2 size={19} /> شاركها صورة ستوري
+          </button>
+        </div>
+      </motion.div>
+    </motion.div>
+  )
+}
+
 // شيت مشاركة الآية كصورة ستوري 1080×1920 — معاينة حقيقية + تنزيل + مشاركة لو المتصفح بيدعمها
 function StoryShareSheet({ data, onClose }) {
   const reduce = useReducedMotion()
@@ -1111,6 +1306,11 @@ export default function App() {
   const [par, setPar] = useState({ x: 0, y: 0 })
   // صورة الآية بحجم الستوري: { verse, feelingLabel } — بتفتح شيت فيه المعاينة والتنزيل
   const [story, setStory] = useState(null)
+  // آية اليوم + عدّاد الأيام المتتالية (qalbik.streak)
+  const [daily, setDaily] = useState(() => dailyVerseFor())
+  const [syncOn, setSyncOn] = useState(() => Boolean(loadSyncMeta()))
+  const [dailyOpen, setDailyOpen] = useState(false)
+  const [streak, setStreak] = useState(() => load('qalbik.streak', null))
 
   // حدث تثبيت الـ PWA: بنحتفظ بيه ونعرض زرارنا احنا في الوقت المناسب
   useEffect(() => {
@@ -1120,6 +1320,28 @@ export default function App() {
   }, [])
   useEffect(() => { save('qalbik.sessions', sessionsDone) }, [sessionsDone])
   useEffect(() => { save('qalbik.reciter', reciter) }, [reciter])
+  useEffect(() => {
+    setStreak((prev) => {
+      const next = bumpStreak(prev)
+      if (!prev || prev.last !== next.last || prev.count !== next.count) save('qalbik.streak', next)
+      return next
+    })
+  }, [])
+  // لو التطبيق فاضل مفتوح لحد ما اليوم يتغيّر: بنحدّث آية اليوم والعدّاد أول ما يرجع للواجهة
+  useEffect(() => {
+    const refresh = () => {
+      if (document.visibilityState && document.visibilityState !== 'visible') return
+      setDaily(dailyVerseFor())
+      setStreak((prev) => {
+        const next = bumpStreak(prev)
+        if (!prev || prev.last !== next.last || prev.count !== next.count) save('qalbik.streak', next)
+        return next
+      })
+    }
+    document.addEventListener('visibilitychange', refresh)
+    window.addEventListener('focus', refresh)
+    return () => { document.removeEventListener('visibilitychange', refresh); window.removeEventListener('focus', refresh) }
+  }, [])
 
   useEffect(() => { save('qalbik.diary', diary) }, [diary])
   useEffect(() => { save('qalbik.saved', savedVerses) }, [savedVerses])
@@ -1228,6 +1450,11 @@ export default function App() {
   const toggleSave = (v, label) => setSavedVerses(s => isSaved(v.ref) ? s.filter(x => !((x.kind || 'verse') === 'verse' && x.ref === v.ref)) : [{ kind: 'verse', ref: v.ref, label, date: new Date().toISOString() }, ...s])
   const isPassageSaved = (key) => savedVerses.some(s => s.kind === 'passage' && s.key === key)
   const toggleSavePassage = ({ key, label, refLabel }) => setSavedVerses(s => isPassageSaved(key) ? s.filter(x => !(x.kind === 'passage' && x.key === key)) : [{ kind: 'passage', key, label, refLabel, date: new Date().toISOString() }, ...s])
+  // دمج نتيجة المزامنة/الاستيراد في نفس مفاتيح التخزين القديمة (qalbik.diary / qalbik.saved)
+  const applyMerged = ({ diary: d, saved: sv }) => {
+    if (Array.isArray(d)) setDiary(d)
+    if (Array.isArray(sv)) setSavedVerses(sv)
+  }
   const goHome = () => { try { speechSynthesis.cancel() } catch {}; setScreen('home'); setPack(null); setIntensity(null); setSessionKeys([]); setSentence(''); setNoMatch(false); window.scrollTo({ top: 0 }) }
   // فتح شاشة إرسال الهدية — اختيارياً بنفس حزمة شاشة الطمأنينة الحالية
   const openGiftSend = (seedPack) => {
@@ -1319,6 +1546,34 @@ export default function App() {
                   <p className="mt-4 text-xl sm:text-2xl text-cream/75" style={{ lineHeight: 1.9 }}>قُلّنا حاسس بإيه… وخُد اللي يطمّن قلبك من القرآن والسنة</p>
                 </motion.div>
               </div>
+
+              {daily && (
+                <Reveal>
+                  <section className="max-w-3xl mx-auto mb-8 rounded-3xl glass p-5 sm:p-6 relative overflow-hidden">
+                    <Ornament className="absolute -top-8 -left-8 w-28 h-28 opacity-[0.06] pointer-events-none" />
+                    <div className="relative flex items-center justify-between gap-3 mb-4 flex-wrap">
+                      <p className="text-gold font-display font-bold flex items-center gap-2"><Sun size={19} /> آية النهارده</p>
+                      <span className="inline-flex items-center gap-1.5 rounded-full bg-night-3 ring-1 ring-gold/40 px-3 py-1.5 text-sm text-gold-soft">
+                        <Flame size={15} className="text-gold" />
+                        {streak && streak.count > 1 ? `${toAr(streak.count)} أيام ورا بعض` : 'أول يوم في السلسلة'}
+                      </span>
+                    </div>
+                    <p className="relative font-quran text-center text-gold-soft" style={{ fontSize: 'clamp(1.3rem,4.3vw,1.85rem)', lineHeight: 2.1 }} dir="rtl">{daily.text}</p>
+                    <p className="relative text-center text-cream/70 mt-3 font-quran">{daily.surahName} · الآية {toAr(daily.ayah)}</p>
+                    <div className="relative mt-5 flex flex-wrap justify-center gap-3">
+                      <button onClick={() => setDailyOpen(true)} className="rounded-full px-6 py-3.5 bg-gold text-night font-bold min-h-[52px]">
+                        اقراها كاملة واسمعها
+                      </button>
+                      <button onClick={() => openStory(daily, null)} className="inline-flex items-center gap-2 rounded-full px-5 py-3.5 bg-night-3 ring-1 ring-gold/50 text-gold-soft font-semibold min-h-[52px]">
+                        <Share2 size={19} /> شاركها صورة
+                      </button>
+                    </div>
+                    {streak && streak.best > 1 && (
+                      <p className="relative text-center text-cream/50 text-sm mt-3">أطول سلسلة ليك: {toAr(streak.best)} أيام</p>
+                    )}
+                  </section>
+                </Reveal>
+              )}
 
               {showInstallBanner && (
                 <motion.div initial={{ opacity: 0, y: reduce ? 0 : 14 }} animate={{ opacity: 1, y: 0 }} transition={{ duration: 0.7, ease: 'easeOut' }}
@@ -1612,7 +1867,7 @@ export default function App() {
           {screen === 'diary' && (
             <motion.div key="diary" initial={{ opacity: 0, y: 18 }} animate={{ opacity: 1, y: 0 }} exit={{ opacity: 0, transition: SCREEN_OUT }} transition={SCREEN_IN} className="pt-8 max-w-3xl mx-auto">
               <h2 className="text-3xl font-bold text-center mb-2 font-display">دفتر مشاعري</h2>
-              <p className="text-center text-cream/60 mb-8">محفوظ على جهازك بس — محدش بيشوفه غيرك</p>
+              <p className="text-center text-cream/60 mb-8">{syncOn ? 'محفوظ مشفّر على أجهزتك — ومحدش بيشوفه غيرك' : 'محفوظ على جهازك بس — محدش بيشوفه غيرك'}</p>
               {diary.length === 0 ? (
                 <p className="text-center text-cream/60 py-16">لسه فاضي… أول ما تعدّي بحزمة طمأنينة وتجاوب «حاسس أحسن؟» هتلاقي يومك متسجل هنا.</p>
               ) : (
@@ -1639,6 +1894,7 @@ export default function App() {
                   })}
                 </div>
               )}
+              <SyncPanel diary={diary} saved={savedVerses} onMerge={applyMerged} onLinkedChange={setSyncOn} />
               <div className="text-center mt-10"><button onClick={goHome} className="rounded-full px-7 py-4 bg-night-2 ring-1 ring-white/15 min-h-[56px]">ارجع للبداية</button></div>
             </motion.div>
           )}
@@ -1656,6 +1912,7 @@ export default function App() {
                     : (getVerse(s.ref) ? <VerseBlock key={s.ref} verseRef={s.ref} feelingLabel={s.label} saved onToggleSave={(vv) => toggleSave(vv, s.label)} onShare={openStory} reciter={reciter} onReciterChange={setReciter} /> : null)}</Reveal>))}
                 </div>
               )}
+              <SyncPanel diary={diary} saved={savedVerses} onMerge={applyMerged} onLinkedChange={setSyncOn} />
               <div className="text-center mt-10"><button onClick={goHome} className="rounded-full px-7 py-4 bg-night-2 ring-1 ring-white/15 min-h-[56px]">ارجع للبداية</button></div>
             </motion.div>
           )}
@@ -1679,6 +1936,13 @@ export default function App() {
 
       <AnimatePresence>
         {story && <StoryShareSheet key={story.id} data={story} onClose={() => setStory(null)} />}
+      </AnimatePresence>
+
+      <AnimatePresence>
+        {dailyOpen && daily && (
+          <DailyVerseSheet verse={daily} reciter={reciter} saved={isSaved(daily.ref)}
+            onToggleSave={(v) => toggleSave(v, 'آية النهارده')} onShare={openStory} onClose={() => setDailyOpen(false)} />
+        )}
       </AnimatePresence>
 
       <footer className="relative z-10 border-t border-white/5 pt-6 pb-32 text-center text-sm text-cream/50 px-4" style={{ lineHeight: 2 }}>

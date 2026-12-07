@@ -560,3 +560,25 @@ export function matchFeeling(text) {
   }
   return bestScore > 0 ? best : null
 }
+
+// ===== آية اليوم =====
+// حوض ثابت من الآيات المحورية (المفردات + آية كل مقطع) — الاختيار بيتحسب من تاريخ اليوم
+// فبيبقى ثابت طول اليوم وبيتغيّر بكرة، ومن غير أي سيرفر.
+export const DAILY_VERSES = (() => {
+  const seen = new Set()
+  const out = []
+  const push = (v) => { if (v && v.ref && v.text && !seen.has(v.ref)) { seen.add(v.ref); out.push(v) } }
+  Object.values(verses.verses).forEach(push)
+  Object.values(verses.passages).forEach((p) => {
+    const a = p.ayat.find((x) => x.ref === p.themeRef) || p.ayat[0]
+    if (a) push({ ...a, surahName: p.surahName })
+  })
+  return out
+})()
+
+export const dailyVerseFor = (date = new Date()) => {
+  if (!DAILY_VERSES.length) return null
+  const day = Math.floor(Date.UTC(date.getFullYear(), date.getMonth(), date.getDate()) / 86400000)
+  const i = ((day % DAILY_VERSES.length) + DAILY_VERSES.length) % DAILY_VERSES.length
+  return DAILY_VERSES[i]
+}
