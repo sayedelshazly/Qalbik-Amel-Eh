@@ -374,3 +374,11 @@ html[style*="20px"] button[class*="sheen-host"] > span:last-child{ font-size:.74
     max-width:1060px !important; margin-inline:auto !important; gap:.65rem !important;
   }
 }
+
+
+/* ---------- 21. gold focus ring instead of the browser default ---------- */
+:where(button,a,input,textarea,select,[tabindex]):focus-visible{
+  outline:2px solid var(--gold-hi) !important;
+  outline-offset:3px !important;
+  border-radius:inherit;
+}
