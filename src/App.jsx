@@ -964,7 +964,14 @@ function GiftSendScreen({ seed, onHome, reduce }) {
 export default function App() {
   const reduce = useReducedMotion()
   const [giftData] = useState(() => parseGift()) // هدية واصلة في اللينك؟ بتتفتح قبل أي حاجة
-  const [screen, setScreen] = useState(() => (giftData ? 'gift' : 'home'))
+  // صفحات البحث بتفتح الحزمة على طول: /?f=<id> (لو مفيش هدية في اللينك)
+  const [deepFeeling] = useState(() => {
+    try {
+      const f = new URLSearchParams(window.location.search).get('f')
+      return f ? FEELINGS.find(x => x.id === f) || null : null
+    } catch { return null }
+  })
+  const [screen, setScreen] = useState(() => (giftData ? 'gift' : deepFeeling ? 'intensity' : 'home'))
   const [giftSeed, setGiftSeed] = useState(null) // حزمة جاهزة لشاشة الإرسال (من شاشة الحزمة)
   const [librarySeed, setLibrarySeed] = useState(null) // بلاي ليست مختارة من الرئيسية لشاشة المكتبة
   // القارئ المختار — بيتحفظ على الجهاز وبيسري على كل التلاوات (الحزم والهدايا والمكتبة)
@@ -977,7 +984,7 @@ export default function App() {
   const [installDismissed, setInstallDismissed] = useState(() => load('qalbik.installDismissed', false))
   const [showIosHelp, setShowIosHelp] = useState(false)
   const [standalone] = useState(() => isStandaloneMode())
-  const [pack, setPack] = useState(null) // حزمة شعور أو موقف — نفس الشاشات للاتنين
+  const [pack, setPack] = useState(deepFeeling) // حزمة شعور أو موقف — نفس الشاشات للاتنين
   const [intensity, setIntensity] = useState(null) // 'light' | 'heavy' | 'heaviest' للمشاعر بس
   const [sessionKeys, setSessionKeys] = useState([]) // مقاطع جلسة الاستماع الحالية بالترتيب
   const [sessionIdx, setSessionIdx] = useState(0)
