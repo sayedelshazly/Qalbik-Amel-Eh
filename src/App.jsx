@@ -7,6 +7,8 @@ import {
   Sparkles, HandHeart, Check, Play, Pause, RotateCcw, ChevronDown,
   GraduationCap, Plane, HeartPulse, Briefcase, Hourglass, Gem, Flower2, Baby,
   Gift, Download, Copy, MessageCircle, X,
+  TrendingDown, CloudMoon, AlarmClock, Scale, Users, MessagesSquare, Wallet,
+  Globe, Wind, Lock, GitBranch, Stethoscope,
 } from 'lucide-react'
 import { FEELINGS, SITUATIONS, getVerse, getPassage, matchFeeling, poolSorted } from './data/feelings'
 
@@ -17,10 +19,15 @@ const ICONS = {
   waves: Waves, shield: Shield, rain: CloudRain, moon: Moon, compass: Compass,
   battery: BatteryLow, heartcrack: HeartCrack, flame: Flame, wheat: Sprout,
   bandage: HeartHandshake, undo: Undo2, sun: Sun,
+  trendingdown: TrendingDown, cloudmoon: CloudMoon, alarm: AlarmClock, scale: Scale,
+  users: Users, messages: MessagesSquare, wallet: Wallet, globe: Globe,
+  wind: Wind, lock: Lock, branch: GitBranch, heart: Heart,
 }
 const SIT_ICONS = {
   exam: GraduationCap, travel: Plane, sick: HeartPulse, job: Briefcase,
   waiting: Hourglass, wedding: Gem, grief: Flower2, newborn: Baby,
+  stethoscope: Stethoscope, interview: MessagesSquare, jobloss: TrendingDown,
+  breakup: HeartCrack, pregnancy: Sprout, quarrel: HeartHandshake,
 }
 const INTENSITIES = {
   light: { label: 'خفيف', desc: 'مقطع قصير هادي يطمّنك' },
@@ -729,7 +736,8 @@ export default function App() {
     try {
       const keys = sessionKeys.length ? sessionKeys : [pk.passageKey]
       const meanings = keys.flatMap(k => (getPassage(k)?.ayat || []).map(a => a.tafsir)).join(' ')
-      const u = new SpeechSynthesisUtterance(`معاني الآيات: ${meanings}. وحديث نبوي: ${pk.hadith.text}. والدعاء: ${pk.dua.text}`)
+      const hadithPart = pk.hadith ? `. وحديث نبوي: ${pk.hadith.text}` : ''
+      const u = new SpeechSynthesisUtterance(`معاني الآيات: ${meanings}${hadithPart}. والدعاء: ${pk.dua.text}`)
       u.lang = 'ar-EG'; u.rate = 0.92
       speechSynthesis.cancel(); speechSynthesis.speak(u)
     } catch {}
@@ -1004,6 +1012,7 @@ export default function App() {
                 </div>
               </Reveal>
 
+              {pack.hadith && (
               <Reveal delay={0.18}>
               <section className="rounded-3xl glass px-5 py-8 sm:px-8">
                 <h3 className="text-gold font-semibold mb-3 text-lg font-display">وحديث نبوي يطمّنك</h3>
@@ -1011,6 +1020,7 @@ export default function App() {
                 <p className="text-sm text-cream/60 mt-3">{pack.hadith.source}</p>
               </section>
               </Reveal>
+              )}
 
               <Reveal delay={0.3}><DhikrCounter dhikr={pack.dhikr} dua={pack.dua} key={`${pack.kind || 'feeling'}-${pack.id}`} /></Reveal>
 
