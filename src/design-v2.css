@@ -460,3 +460,19 @@ html[data-dir="b"] button[class*="sheen-host"]::after{
   font-size:.7rem; color:var(--cream-3); flex:0 0 auto;
   pointer-events:none;
 }
+
+/* ---------- 19. phones, second pass ---------- */
+@media (max-width:639px){
+  header button[aria-label="آيات طمّنتني"],
+  header button[aria-label="دفتر مشاعري"]{ display:none !important; }
+  header > div{ justify-content:flex-start; }
+  header{ gap:.4rem; }
+  main .mb-10.glass{ padding:.6rem .7rem !important; gap:.55rem !important; }
+  main .mb-10.glass > div p:first-child{ font-size:.8rem !important; }
+  main .mb-10.glass > button:not([aria-label]){ padding:.45rem .75rem !important; font-size:.8rem !important; }
+  html[data-dir="b"] button[class*="sheen-host"]{ min-height:54px !important; gap:.4rem !important; }
+  html[data-dir="b"] button[class*="sheen-host"]::after{ content:none !important; }
+  html[data-dir="b"] button[class*="sheen-host"] > span:last-child{ font-size:.78rem !important; }
+  html[data-dir="b"] button[class*="sheen-host"] > span:first-child{ width:1.7rem !important; height:1.7rem !important; }
+  html[data-dir="b"] button[class*="sheen-host"] > span:first-child svg{ width:1rem; height:1rem; }
+}
