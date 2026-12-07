@@ -14,6 +14,7 @@ import {
   syncConfigured, loadSyncMeta, saveSyncMeta, clearSyncMeta, connectWithCode,
   pushState, pullState, mergeStates, downloadBackup, readBackupFile,
 } from './sync'
+import { SiteMark, MARK_VIEWBOX } from './mark'
 import {
   FEELINGS, SITUATIONS, getVerse, getPassage, matchFeeling, poolSorted,
   RECITERS, DEFAULT_RECITER, reciterName, audioFor, ayahSeconds, passageSeconds,
@@ -141,18 +142,14 @@ function EqBars({ playing }) {
   )
 }
 
+// زخرفة الموقع: شمسة ثمانية البتلات (src/mark.jsx) بنبضة هادية
 function Ornament({ className = '' }) {
   const reduce = useReducedMotion()
   return (
-    <motion.svg viewBox="0 0 100 100" className={className} aria-hidden="true" fill="none" stroke={GOLD}
+    <motion.svg viewBox={MARK_VIEWBOX} className={className} aria-hidden="true" fill="none"
       animate={reduce ? undefined : { scale: [1, 1.05, 1] }}
       transition={{ duration: 11, repeat: Infinity, ease: 'easeInOut' }}>
-      <g>
-        <rect x="28" y="28" width="44" height="44" strokeWidth="1.4" />
-        <rect x="28" y="28" width="44" height="44" strokeWidth="1.4" transform="rotate(45 50 50)" />
-        <circle cx="50" cy="50" r="10" strokeWidth="1.2" />
-        <circle cx="50" cy="50" r="46" strokeWidth="0.7" />
-      </g>
+      <SiteMark />
     </motion.svg>
   )
 }

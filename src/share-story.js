@@ -37,24 +37,31 @@ async function ensureFonts() {
   try { await document.fonts.ready } catch {}
 }
 
-// النجمة الثمانية: مربعين متقاطعين + دواير — نفس زخرفة الموقع
+// علامة الموقع في الكانفس: شمسة ثمانية البتلات — نفس رسم src/mark.jsx
+// (الحلقة + ٨ بتلات + دايرة صغيرة في النص)، بمقاسات متناسبة مع نصف القطر r
 function drawOrnament(ctx, cx, cy, r, alpha = 1) {
+  const u = r / 46
   ctx.save()
   ctx.translate(cx, cy)
   ctx.globalAlpha = alpha
   ctx.strokeStyle = GOLD
-  ctx.lineWidth = 3
-  for (const rot of [0, Math.PI / 4]) {
+  ctx.lineCap = 'round'
+  ctx.lineJoin = 'round'
+  ctx.lineWidth = Math.max(1.5, 0.8 * u)
+  ctx.beginPath(); ctx.arc(0, 0, r, 0, Math.PI * 2); ctx.stroke()
+  ctx.lineWidth = Math.max(2, 1.5 * u)
+  for (let i = 0; i < 8; i++) {
     ctx.save()
-    ctx.rotate(rot)
-    const s = r * 0.72
-    ctx.strokeRect(-s / 2, -s / 2, s, s)
+    ctx.rotate((i * Math.PI) / 4)
+    ctx.beginPath()
+    ctx.moveTo(0, -8 * u)
+    ctx.bezierCurveTo(8 * u, -14 * u, 8 * u, -26 * u, 0, -35 * u)
+    ctx.bezierCurveTo(-8 * u, -26 * u, -8 * u, -14 * u, 0, -8 * u)
+    ctx.stroke()
     ctx.restore()
   }
-  ctx.lineWidth = 2.5
-  ctx.beginPath(); ctx.arc(0, 0, r * 0.28, 0, Math.PI * 2); ctx.stroke()
-  ctx.lineWidth = 1.6
-  ctx.beginPath(); ctx.arc(0, 0, r, 0, Math.PI * 2); ctx.stroke()
+  ctx.lineWidth = Math.max(1.5, 1.2 * u)
+  ctx.beginPath(); ctx.arc(0, 0, 5.5 * u, 0, Math.PI * 2); ctx.stroke()
   ctx.restore()
 }
 
