@@ -351,3 +351,26 @@ html[style*="20px"] button[class*="sheen-host"] > span:last-child{ font-size:.74
 @media (prefers-reduced-motion:reduce){
   main .mb-10.glass{ animation:none; }
 }
+
+
+/* ---------- 20. desktop: floating nav + calmer grids ---------- */
+@media (min-width:1024px){
+  nav[aria-label="التنقل الرئيسي"]{ bottom:22px !important; }
+  nav[aria-label="التنقل الرئيسي"] > div{
+    width:auto !important; max-width:max-content !important;
+    margin-inline:auto !important;
+    border-radius:999px !important;
+    border:1px solid var(--hair-gold) !important;
+    padding:.3rem .45rem !important; gap:.2rem !important;
+    background:rgba(10,18,34,.84) !important;
+    box-shadow:0 24px 54px -24px rgba(0,0,0,.92), inset 0 1px 0 rgba(255,255,255,.045) !important;
+  }
+  nav[aria-label="التنقل الرئيسي"] button{ min-height:48px !important; padding-inline:1.15rem !important; border-radius:999px !important; }
+  nav[aria-label="التنقل الرئيسي"] button > span.absolute{ border-radius:999px !important; }
+  main{ padding-bottom:6.5rem !important; }
+  footer{ padding-bottom:3rem !important; }
+  main div.grid:has(> button[class*="sheen-host"]){
+    grid-template-columns:repeat(4,minmax(0,1fr)) !important;
+    max-width:1060px !important; margin-inline:auto !important; gap:.65rem !important;
+  }
+}
