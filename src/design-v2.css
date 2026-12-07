@@ -42,6 +42,14 @@ h3{ font-size:clamp(1.05rem,2.6vw,1.2rem) !important; }
 p{ line-height:1.8; }
 ::selection{ background:rgba(201,162,75,.32); color:#fff; }
 :focus-visible{ outline:2px solid var(--gold); outline-offset:3px; border-radius:6px; }
+.font-display,.font-quran,h1,h2,h3,h4,button,nav,header{ letter-spacing:normal !important; }
+h1,h2,h3{ font-family:var(--font-display); font-weight:700; line-height:1.32; }
+h1{ font-size:clamp(2.15rem,6vw,3.4rem) !important; line-height:1.22 !important; }
+h2{ font-size:clamp(1.35rem,3.6vw,1.75rem) !important; line-height:1.4 !important; }
+h3{ font-size:clamp(1.05rem,2.6vw,1.2rem) !important; }
+p{ line-height:1.8; }
+::selection{ background:rgba(201,162,75,.32); color:#fff; }
+:focus-visible{ outline:2px solid var(--gold); outline-offset:3px; border-radius:6px; }
 img,svg{ max-width:100%; }
 .shimmer-gold{ animation-duration:9s !important; }
 
