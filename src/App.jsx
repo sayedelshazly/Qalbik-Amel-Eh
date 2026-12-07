@@ -68,6 +68,8 @@ const save = (k, v) => { try { localStorage.setItem(k, JSON.stringify(v)) } catc
 // التاريخ بيتحسب بالتوقيت المحلي بتاع الجهاز، والعدّاد بيتحفظ في qalbik.streak:
 // نفس اليوم = زي ما هو، اليوم اللي بعده = +1، وأي فجوة = يبدأ من 1 تاني.
 const dayKey = (d = new Date()) => `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, '0')}-${String(d.getDate()).padStart(2, '0')}`
+// صيغة عربية سليمة لعدد الأيام: ١ يوم، ٢ يومين، ٣–١٠ أيام، ١١+ يوم
+const daysWord = (n) => (n === 1 ? 'يوم' : n === 2 ? 'يومين' : n <= 10 ? `${toAr(n)} أيام` : `${toAr(n)} يوم`)
 const bumpStreak = (prev) => {
   const today = dayKey()
   if (!prev || !prev.last) return { last: today, count: 1, best: 1 }
@@ -1555,7 +1557,7 @@ export default function App() {
                       <p className="text-gold font-display font-bold flex items-center gap-2"><Sun size={19} /> آية النهارده</p>
                       <span className="inline-flex items-center gap-1.5 rounded-full bg-night-3 ring-1 ring-gold/40 px-3 py-1.5 text-sm text-gold-soft">
                         <Flame size={15} className="text-gold" />
-                        {streak && streak.count > 1 ? `${toAr(streak.count)} أيام ورا بعض` : 'أول يوم في السلسلة'}
+                        {streak && streak.count > 1 ? `${daysWord(streak.count)} ورا بعض` : 'أول يوم في السلسلة'}
                       </span>
                     </div>
                     <p className="relative font-quran text-center text-gold-soft" style={{ fontSize: 'clamp(1.3rem,4.3vw,1.85rem)', lineHeight: 2.1 }} dir="rtl">{daily.text}</p>
@@ -1569,7 +1571,7 @@ export default function App() {
                       </button>
                     </div>
                     {streak && streak.best > 1 && (
-                      <p className="relative text-center text-cream/50 text-sm mt-3">أطول سلسلة ليك: {toAr(streak.best)} أيام</p>
+                      <p className="relative text-center text-cream/50 text-sm mt-3">أطول سلسلة ليك: {daysWord(streak.best)}</p>
                     )}
                   </section>
                 </Reveal>
