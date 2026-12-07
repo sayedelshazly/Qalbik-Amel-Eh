@@ -28,6 +28,7 @@ const VERSION = '${version}';
 const SHELL = 'qalbik-shell-' + VERSION;
 const AUDIO = 'qalbik-audio-v1';
 const AUDIO_MAX = 40;
+const OFFLINE = 'qalbik-offline-v1';
 const PRECACHE = ${JSON.stringify(precache)};
 
 self.addEventListener('install', (e) => {
@@ -47,6 +48,43 @@ self.addEventListener('activate', (e) => {
   })());
 });
 
+// تنزيل بلاي ليست أوفلاين: الصفحة بتبعت قايمة روابط، والـ SW بينزّلها في كاش
+// منفصل عن كاش السماع التلقائي (ومش بيتمسح مع حد الـ 40) وبيرجّع التقدّم.
+self.addEventListener('message', (event) => {
+  const data = event.data || {};
+  const port = event.ports && event.ports[0];
+  if (data.type === 'cache-audio') {
+    const urls = Array.isArray(data.urls) ? data.urls : [];
+    event.waitUntil((async () => {
+      const cache = await caches.open(OFFLINE);
+      let done = 0, failed = 0;
+      for (const url of urls) {
+        try {
+          const hit = await cache.match(url);
+          if (!hit) {
+            // الـ CDN مبعتش CORS headers، فالطلب no-cors وبيتخزن opaque — وده بيشتغل للصوت عادي
+            const res = await fetch(url, { mode: 'no-cors', credentials: 'omit' });
+            if (res && (res.ok || res.type === 'opaque')) await cache.put(url, res.clone());
+            else failed++;
+          }
+        } catch { failed++; }
+        done++;
+        if (port) port.postMessage({ type: 'progress', done, total: urls.length });
+      }
+      if (port) port.postMessage({ type: 'done', total: urls.length, failed });
+    })());
+    return;
+  }
+  if (data.type === 'uncache-audio') {
+    const urls = Array.isArray(data.urls) ? data.urls : [];
+    event.waitUntil((async () => {
+      const cache = await caches.open(OFFLINE);
+      for (const url of urls) { try { await cache.delete(url) } catch {} }
+      if (port) port.postMessage({ type: 'done', total: urls.length, failed: 0 });
+    })());
+  }
+});
+
 self.addEventListener('fetch', (e) => {
   const req = e.request;
   if (req.method !== 'GET') return;
@@ -62,6 +100,9 @@ self.addEventListener('fetch', (e) => {
   // ملفات التلاوة من الـ CDN: CacheFirst بحد أقصى — اللي اتسمع بيشتغل أوفلاين
   if (url.origin !== self.location.origin && (req.destination === 'audio' || url.pathname.endsWith('.mp3'))) {
     e.respondWith((async () => {
+      const off = await caches.open(OFFLINE);
+      const saved = await off.match(req);
+      if (saved) return saved;
       const cache = await caches.open(AUDIO);
       const hit = await cache.match(req);
       if (hit) return hit;

@@ -337,6 +337,8 @@ function PassageBlock({ passageKey, feelingLabel, saved, onToggleSave, onShare, 
     setWantPlay(w => !w)
   }
   const replay = () => { setIdx(0); setFrac(0); setStarted(true); setSession(s => s + 1); setWantPlay(true) }
+  // دوس على أي آية تسمعها من أولها — والآية الجارية بتفضل في نص الشاشة لوحدها
+  const jumpAyah = (i) => { setIdx(i); setFrac(0); setStarted(true); setSession(s => s + 1); setWantPlay(true) }
   const onEnded = () => {
     if (idx < total - 1) { setIdx(idx + 1); setFrac(0) }
     else {
@@ -372,6 +374,11 @@ function PassageBlock({ passageKey, feelingLabel, saved, onToggleSave, onShare, 
             const state = i < idx ? 'done' : i === idx ? 'current' : 'next'
             return (
               <div key={a.ref} ref={el => { rowRefs.current[i] = el }}
+                role="button" tabIndex={0} title="دوس على الآية تسمعها من أولها"
+                onClick={() => jumpAyah(i)}
+                onKeyDown={(e) => { if (e.key === 'Enter' || e.key === ' ') { e.preventDefault(); jumpAyah(i) } }}
+                aria-label={`اسمع الآية ${toAr(a.ayah)} من أولها`}
+                className="rounded-2xl cursor-pointer hover:bg-white/[.03] focus-visible:bg-white/[.05] transition-colors"
                 style={{ opacity: state === 'done' ? 0.88 : state === 'current' ? 1 : 0.45, transition: 'opacity 1s ease' }}>
                 <div className="flex justify-center mb-3">
                   <span className="w-10 h-10 rounded-full ring-1 flex items-center justify-center text-base font-bold shrink-0"
@@ -413,6 +420,7 @@ function PassageBlock({ passageKey, feelingLabel, saved, onToggleSave, onShare, 
             <div className="h-full bg-gold" style={{ width: `${progress * 100}%`, transition: 'width .4s linear' }} />
           </div>
           <p className="text-center text-sm text-cream/60 mt-3">تلاوة: {reciterName(reciter)} — المقطع بيكمل لوحده آية ورا آية</p>
+          <p className="text-center text-sm text-cream/50 mt-1">دوس على أي آية تسمعها من أولها</p>
           {onReciterChange && <div className="text-center"><ReciterPicker reciter={reciter} onChange={onReciterChange} /></div>}
         </div>
 
@@ -460,6 +468,98 @@ const PL_ICONS = { moon: Moon, sunrise: Sunrise, exam: GraduationCap, travel: Pl
 
 // مشغّل بلاي ليست من مكتبة السكينة: مقاطع بتتشال ورا بعضها تلقائياً، وقايمة مقاطع تقدر تقفز لأي واحد.
 // استماع بس — لا بيكتب في الدفتر ولا بيأثر في تتبّع «اللي اتسمع» بتاع جلسات الطمأنينة.
+// ===== تنزيل التلاوة أوفلاين =====
+// بنجمع روابط كل آيات البلاي ليست بالقارئ المختار، والـ Service Worker هو اللي
+// بينزّلها في كاش منفصل (qalbik-offline-v1) وبيرجّع التقدّم عبر MessageChannel.
+const playlistAudioUrls = (playlist, reciter) => {
+  const urls = []
+  for (const k of playlist.keys) {
+    const p = getPassage(k)
+    if (!p) continue
+    for (const a of p.ayat) {
+      const u = audioFor(a.audio, reciter)
+      if (u && !urls.includes(u)) urls.push(u)
+    }
+  }
+  return urls
+}
+
+const swMessage = (payload, onProgress) => new Promise((resolve, reject) => {
+  if (!('serviceWorker' in navigator)) { reject(new Error('no-sw')); return }
+  navigator.serviceWorker.ready.then((reg) => {
+    const sw = reg.active || reg.waiting || reg.installing
+    if (!sw) { reject(new Error('no-sw')); return }
+    const ch = new MessageChannel()
+    const timer = setTimeout(() => reject(new Error('timeout')), 180000)
+    ch.port1.onmessage = (e) => {
+      const d = e.data || {}
+      if (d.type === 'progress') onProgress?.(d.done, d.total)
+      if (d.type === 'done') { clearTimeout(timer); resolve(d) }
+    }
+    sw.postMessage(payload, [ch.port2])
+  }).catch(reject)
+})
+
+const cacheAudioUrls = (urls, onProgress) => swMessage({ type: 'cache-audio', urls }, onProgress)
+const uncacheAudioUrls = (urls) => swMessage({ type: 'uncache-audio', urls })
+
+// زرار تنزيل البلاي ليست للاستماع أوفلاين — بيوضّح التقدّم والحالة والقارئ
+function OfflineDownload({ playlist, reciter }) {
+  const [saved, setSaved] = useState(() => load('qalbik.offline', {}))
+  const [prog, setProg] = useState(null)
+  const [err, setErr] = useState(false)
+  const entry = saved[playlist.id]
+  const urls = playlistAudioUrls(playlist, reciter)
+  const sameReciter = entry && entry.reciter === reciter
+
+  const start = async () => {
+    setErr(false)
+    setProg({ done: 0, total: urls.length })
+    try {
+      const res = await cacheAudioUrls(urls, (done, total) => setProg({ done, total }))
+      const next = { ...saved, [playlist.id]: { reciter, count: urls.length - (res.failed || 0), total: urls.length, at: new Date().toISOString() } }
+      setSaved(next); save('qalbik.offline', next)
+      setProg(null)
+      if (res.failed) setErr(true)
+    } catch { setProg(null); setErr(true) }
+  }
+  const remove = async () => {
+    try { await uncacheAudioUrls(urls) } catch {}
+    const next = { ...saved }
+    delete next[playlist.id]
+    setSaved(next); save('qalbik.offline', next)
+  }
+
+  return (
+    <div className="mt-4 rounded-2xl bg-night/70 p-4 ring-1 ring-white/10 text-center">
+      {sameReciter ? (
+        <>
+          <p className="text-gold-soft font-semibold flex items-center justify-center gap-2" aria-live="polite">
+            <Check size={18} className="text-gold" /> متاح أوفلاين — {toAr(entry.count)} آية بصوت {reciterName(reciter)}
+          </p>
+          <button onClick={remove} className="mt-1 text-sm text-cream/55 underline min-h-[44px]">امسح التنزيل</button>
+        </>
+      ) : prog ? (
+        <div aria-live="polite">
+          <p className="text-cream/85">بنزّل التلاوة… {toAr(prog.done)} من {toAr(prog.total)}</p>
+          <div className="mt-2 h-1 rounded-full bg-white/10 overflow-hidden">
+            <div className="h-full bg-gold" style={{ width: `${prog.total ? (prog.done / prog.total) * 100 : 0}%`, transition: 'width .3s linear' }} />
+          </div>
+        </div>
+      ) : (
+        <>
+          <button onClick={start} className="inline-flex items-center gap-2 rounded-full px-5 py-3 bg-night-3 ring-1 ring-gold/50 text-gold-soft font-semibold min-h-[52px]">
+            <Download size={19} /> نزّل البلاي ليست للاستماع أوفلاين
+          </button>
+          <p className="mt-2 text-sm text-cream/55">بتنزّل آيات البلاي ليست بصوت {reciterName(reciter)} على جهازك — تسمعها من غير نت.</p>
+          {entry && !sameReciter && <p className="mt-1 text-sm text-gold-soft">في تنزيل قديم بصوت {reciterName(entry.reciter)} — نزّل تاني عشان تسمع بصوت {reciterName(reciter)}.</p>}
+          {err && <p className="mt-1 text-sm text-gold-soft">معلش، التنزيل مكمّلش. جرّب تاني وانت على نت مستقر.</p>}
+        </>
+      )}
+    </div>
+  )
+}
+
 function PlaylistPlayer({ playlist, reciter, onReciterChange }) {
   const reduce = useReducedMotion()
   const tracks = playlist.keys.map(k => getPassage(k)).filter(Boolean)
@@ -512,6 +612,7 @@ function PlaylistPlayer({ playlist, reciter, onReciterChange }) {
   const refLabelOf = (t) => (t.from === t.to ? `${t.surahName} · الآية ${toAr(t.from)}` : `${t.surahName} · الآيات ${toAr(t.from)} – ${toAr(t.to)}`)
 
   const jumpTo = (i) => { setTIdx(i); setAIdx(0); setFrac(0); setStarted(true); setSession(s => s + 1); setWantPlay(true) }
+  const jumpAyah = (i) => { setAIdx(i); setFrac(0); setStarted(true); setSession(s => s + 1); setWantPlay(true) }
   const nextTrack = () => { if (tIdx < tracks.length - 1) jumpTo(tIdx + 1) }
   const prevTrack = () => { if (tIdx > 0) jumpTo(tIdx - 1) }
   const togglePlay = () => {
@@ -552,6 +653,11 @@ function PlaylistPlayer({ playlist, reciter, onReciterChange }) {
             const state = i < aIdx ? 'done' : i === aIdx ? 'current' : 'next'
             return (
               <div key={a.ref} ref={el => { rowRefs.current[i] = el }}
+                role="button" tabIndex={0} title="دوس على الآية تسمعها من أولها"
+                onClick={() => jumpAyah(i)}
+                onKeyDown={(e) => { if (e.key === 'Enter' || e.key === ' ') { e.preventDefault(); jumpAyah(i) } }}
+                aria-label={`اسمع الآية ${toAr(a.ayah)} من أولها`}
+                className="rounded-2xl cursor-pointer hover:bg-white/[.03] focus-visible:bg-white/[.05] transition-colors"
                 style={{ opacity: state === 'done' ? 0.88 : state === 'current' ? 1 : 0.45, transition: 'opacity 1s ease' }}>
                 <div className="flex justify-center mb-3">
                   <span className="w-10 h-10 rounded-full ring-1 flex items-center justify-center text-base font-bold shrink-0"
@@ -602,7 +708,9 @@ function PlaylistPlayer({ playlist, reciter, onReciterChange }) {
             <div className="h-full bg-gold" style={{ width: `${progress * 100}%`, transition: 'width .4s linear' }} />
           </div>
           <p className="text-center text-sm text-cream/60 mt-3">تلاوة: {reciterName(reciter)} — المقاطع بتكمل لوحدها ورا بعضها</p>
+          <p className="text-center text-sm text-cream/50 mt-1">دوس على أي آية تسمعها من أولها</p>
           <div className="text-center"><ReciterPicker reciter={reciter} onChange={onReciterChange} /></div>
+          <OfflineDownload playlist={playlist} reciter={reciter} />
         </div>
 
         <div className="mt-8">
