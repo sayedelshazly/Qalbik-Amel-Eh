@@ -644,3 +644,14 @@ header.qk-bar .qk-barA .qk-ico[aria-pressed="true"]{
   .qk-anim .qk-hero-mark svg circle,
   .qk-anim .qk-hero-mark svg path{ animation:none !important; stroke-dasharray:none !important; stroke-dashoffset:0 !important; }
 }
+
+/* ---------- 20. العلامة بتلف ببطء طول ما التطبيق مفتوح (٢٤ ثانية للفة، linear) ---------- */
+@keyframes qkMarkSpin{ from{ transform:rotate(0deg) } to{ transform:rotate(360deg) } }
+.qk-mark-spin{
+  transform-box:view-box; transform-origin:50px 50px;
+  animation:qkMarkSpin 24s linear infinite;
+  will-change:transform;
+}
+@media (prefers-reduced-motion: reduce){
+  .qk-mark-spin{ animation:none !important; }
+}
