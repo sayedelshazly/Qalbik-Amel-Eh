@@ -84,9 +84,21 @@ export const decodeGiftParam = async (g) => {
 
 export const giftPathId = () => {
   try {
+    // آخر /g/<id> في المسار — عشان اللينك اللي اتكرر مرتين (/g/<a>/g/<b>) يفتح برضه
     const m = window.location.pathname.match(/\/g\/([A-Za-z0-9]{4,12})\/?$/)
     return m ? m[1] : null
   } catch { return null }
+}
+
+// أصل الموقع اللي بنبني عليه أي لينك هدية: الدومين + مسار النشر، من غير أي مسار صفحة.
+// مش window.location.href — لأن اللي واقف على /g/<id> كان بياخد اللينك ده كله كأساس
+// فيطلع لينك متكرر /g/<id>/g/<id> وبعدها 404.
+export const siteBase = () => {
+  let origin = ''
+  try { origin = window.location.origin } catch {}
+  if (!origin || origin === 'null') origin = 'https://qalbik-amel-eh.vercel.app'
+  const base = String((import.meta.env && import.meta.env.BASE_URL) || '/').replace(/\/+$/, '')
+  return origin + base
 }
 
 // ===== Supabase (اختياري): المفاتيح بتيجي من متغيرات Vercel وقت البناء، مش من الريبو =====

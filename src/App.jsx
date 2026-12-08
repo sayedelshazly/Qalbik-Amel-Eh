@@ -18,7 +18,7 @@ import { SiteMark, MARK_VIEWBOX } from './mark'
 import { TopBar } from './topbar'
 import { InstallCard } from './install-card'
 import { HomeTail, Sources } from './home-tail'
-import { encodeGiftParam, decodeGiftParam, giftPathId, createGiftInCloud, readGiftFromCloud } from './gift-link.js'
+import { encodeGiftParam, decodeGiftParam, giftPathId, createGiftInCloud, readGiftFromCloud, siteBase } from './gift-link.js'
 import {
   FEELINGS, SITUATIONS, getVerse, getPassage, matchFeeling, poolSorted,
   RECITERS, DEFAULT_RECITER, reciterName, audioFor, ayahSeconds, passageSeconds,
@@ -131,7 +131,8 @@ const hasGiftInUrl = () => {
 }
 // القصير لو Supabase متظبّط، وإلا اللينك المضغوط، وإلا الصيغة القديمة (شبكة أمان)
 const buildGiftLink = async (gift) => {
-  const base = window.location.href.split(/[?#]/)[0].replace(/\/+$/, '')
+  // الدومين بس، مش الصفحة اللي واقف عليها — لو كان واقف على /g/<id> كان اللينك بيتكرر
+  const base = siteBase()
   const id = await createGiftInCloud(gift)
   if (id) return `${base}/g/${id}`
   const packed = await encodeGiftParam(gift)
