@@ -377,8 +377,8 @@ html[style*="20px"] button[class*="sheen-host"] > span:last-child{ font-size:.74
 
 
 /* ============================================================
-   4b. الشريط العلوي (v8) — نسختين للمعاينة (?bar=a / ?bar=b)
-   نفس توكنز v2: خط رفيع، ذهبي هادي، وحالة «مختار» = gold-dim + hair-gold
+   4b. الشريط العلوي (v8) — سطح واحد
+   نفس توكنز v2: خط رفيع، ذهبي هادي، وحالة «مختار» = ذهبي كامل
    ============================================================ */
 header.qk-bar{
   padding-top:calc(.5rem + env(safe-area-inset-top)) !important;
@@ -398,7 +398,7 @@ header.qk-bar .qk-brand-name{ overflow:hidden; text-overflow:ellipsis; white-spa
 .qk-heart{ width:.95em; height:.95em; flex:0 0 auto; transform:translateY(.06em); }
 .qk-glyph{ display:flex; align-items:flex-end; gap:2px; line-height:1; font-family:var(--font-ui); }
 
-/* — أ: سطح واحد، أزرار دواير منفصلة — */
+/* — الشريط: سطح واحد وأزرار دواير متساوية — */
 header.qk-bar .qk-barA{
   display:flex; align-items:center; justify-content:space-between !important;
   gap:.4rem; width:100% !important; max-width:none; height:52px;
@@ -431,48 +431,9 @@ header.qk-bar .qk-barA .qk-ico[aria-pressed="true"]{
   box-shadow:0 8px 20px -12px rgba(201,162,75,.9) !important;
 }
 
-/* — ب: القلب في ميدالية، والأزرار مجموعة مقسّمة واحدة — */
-header.qk-bar .qk-barB{
-  display:flex; align-items:center; justify-content:space-between !important;
-  gap:.6rem; width:100% !important; max-width:1100px; margin-inline:auto; min-height:52px;
-}
-.qk-medallion{
-  display:flex; align-items:center; justify-content:center;
-  width:1.9em; height:1.9em; flex:0 0 auto; border-radius:999px;
-  background:var(--gold-dim); border:1px solid var(--hair-gold);
-}
-.qk-medallion .qk-heart{ width:.82em; height:.82em; transform:none; }
-header.qk-bar .qk-seg{
-  display:flex; align-items:stretch; flex:0 0 auto;
-  padding:3px; border-radius:999px; overflow:hidden;
-  border:1px solid var(--line);
-  background:linear-gradient(180deg, rgba(22,38,63,.7), rgba(11,20,38,.7));
-  box-shadow:inset 0 1px 0 rgba(255,255,255,.045);
-}
-header.qk-bar .qk-seg-btn{
-  display:flex; align-items:center; justify-content:center; gap:.35rem;
-  height:42px !important; min-height:42px !important;
-  min-width:46px !important; padding:0 .7rem !important;
-  border-radius:0 !important; border:0 !important;
-  border-inline-end:1px solid var(--line) !important;
-  background:transparent !important; color:var(--cream-2) !important;
-  font-size:.78rem !important; font-weight:600; box-shadow:none !important;
-  transition:color .22s ease, background .22s ease;
-}
-header.qk-bar .qk-seg-btn:last-child{ border-inline-end:0 !important; }
-.qk-seg-label{ display:none; }
-header.qk-bar .qk-seg-btn:hover{ background:rgba(201,162,75,.09) !important; color:var(--gold-hi) !important; }
-header.qk-bar .qk-seg-btn:active{ background:var(--gold-dim) !important; }
-header.qk-bar .qk-seg-btn[aria-pressed="true"]{
-  background:var(--gold-dim) !important; color:var(--gold-hi) !important;
-  box-shadow:inset 0 -2px 0 var(--gold) !important;
-}
-
 @media (min-width:640px){
   header.qk-bar .qk-ico{ width:auto !important; min-width:0 !important; padding-inline:.9rem !important; }
   .qk-ico-label{ display:inline; }
-  .qk-seg-label{ display:inline; }
-  header.qk-bar .qk-seg-btn{ padding-inline:.7rem !important; }
 }
 
 /* ---------- 21. gold focus ring instead of the browser default ---------- */

@@ -1,6 +1,5 @@
-// الشريط العلوي — نسختين للمعاينة المحلية (?bar=a / ?bar=b)
-// الشكل النهائي هيفضل نسخة واحدة بعد ما يتختار، وأشيل التانية والتوجيه بالباراميتر.
-// التنسيق كله في design-v2.css تحت «4b. الشريط العلوي (v8)» عشان يفضل في نفس طبقة التصميم.
+// الشريط العلوي — سطح واحد: القلب والاسم في الأول، وأزرار متساوية في الآخر.
+// التنسيق في design-v2.css تحت «4b. الشريط العلوي (v8)».
 const STROKE = { fill: 'none', stroke: 'currentColor', strokeWidth: 1.7, strokeLinecap: 'round', strokeLinejoin: 'round' }
 
 // القلب الذهبي: علامة الاسم — متدرّج ذهبي بحافة رقيقة، ومقاسه بـ em فبيكبر مع الخط
@@ -64,8 +63,8 @@ function IconDiary() {
   )
 }
 
-function buildItems({ large, setLarge, installable, doInstall, savedCount, onSaved, onDiary }) {
-  return [
+export function TopBar({ large, setLarge, installable, doInstall, savedCount, onSaved, onDiary, onHome }) {
+  const items = [
     installable && {
       key: 'install', label: 'ثبّت التطبيق على موبايلك', caption: 'ثبّت التطبيق',
       icon: <IconInstall />, onClick: doInstall,
@@ -83,10 +82,7 @@ function buildItems({ large, setLarge, installable, doInstall, savedCount, onSav
       icon: <IconDiary />, onClick: onDiary,
     },
   ].filter(Boolean)
-}
 
-// نسخة أ — شريط واحد بسطح واحد: القلب والاسم في الأول، والأزرار دواير في الآخر
-function BarA({ items, onHome }) {
   return (
     <header className="qk-bar">
       <div className="qk-barA">
@@ -105,33 +101,4 @@ function BarA({ items, onHome }) {
       </div>
     </header>
   )
-}
-
-// نسخة ب — القلب في ميدالية، والأزرار مجموعة واحدة مقسّمة (segmented) بدل دواير منفصلة
-function BarB({ items, onHome }) {
-  return (
-    <header className="qk-bar">
-      <div className="qk-barB">
-        <button onClick={onHome} className="qk-brand" aria-label="قلبك عامل ايه؟ — الرئيسية">
-          <span className="qk-medallion"><HeartMark /></span>
-          <span className="qk-brand-name">قلبك عامل ايه؟</span>
-        </button>
-        <div className="qk-seg" role="group" aria-label="أدوات">
-          {items.map((it) => (
-            <button key={it.key} onClick={it.onClick} aria-label={it.label} aria-pressed={it.pressed} className="qk-seg-btn">
-              {it.icon}
-              <span className="qk-seg-label">{it.caption}</span>
-            </button>
-          ))}
-        </div>
-      </div>
-    </header>
-  )
-}
-
-export function TopBar(props) {
-  const items = buildItems(props)
-  const variant = typeof window !== 'undefined' && new URLSearchParams(window.location.search).get('bar') === 'b' ? 'b' : 'a'
-  const Bar = variant === 'b' ? BarB : BarA
-  return <Bar items={items} onHome={props.onHome} />
 }
