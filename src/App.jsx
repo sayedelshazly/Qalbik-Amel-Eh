@@ -127,7 +127,7 @@ const resolveGift = async () => {
   } catch { return null }
 }
 const hasGiftInUrl = () => {
-  try { return Boolean(giftPathId() || new URLSearchParams(window.location.search).get('g')) } catch { return false }
+  try { return Boolean(giftPathId() || /\/g\//.test(window.location.pathname) || new URLSearchParams(window.location.search).get('g')) } catch { return false }
 }
 // القصير لو Supabase متظبّط، وإلا اللينك المضغوط، وإلا الصيغة القديمة (شبكة أمان)
 const buildGiftLink = async (gift) => {
@@ -1059,6 +1059,42 @@ function DailyVerseSheet({ verse, reciter, saved, onToggleSave, onShare, onClose
   )
 }
 
+// شيت تعليمات التثبيت على آيفون — نفس شكل باقي الشيتات، وبيطلع من كارت التثبيت نفسه
+// (قبل كده كان بانر فوق الصفحة، فالكارت اللي تحت كان بيبان كأنه مش شغال)
+function InstallHelpSheet({ onClose }) {
+  const reduce = useReducedMotion()
+  const closeRef = useRef(null)
+  useEffect(() => {
+    const onKey = (e) => { if (e.key === 'Escape') onClose() }
+    window.addEventListener('keydown', onKey)
+    const t = setTimeout(() => closeRef.current?.focus(), 60)
+    return () => { window.removeEventListener('keydown', onKey); clearTimeout(t) }
+  }, [onClose])
+  return (
+    <motion.div className="fixed inset-0 z-[80] flex items-center justify-center px-4 py-6"
+      initial={{ opacity: 0 }} animate={{ opacity: 1 }} exit={{ opacity: 0 }} transition={{ duration: reduce ? 0.15 : 0.35 }}
+      role="dialog" aria-modal="true" aria-label="تثبيت التطبيق على آيفون">
+      <button aria-label="اقفل" onClick={onClose} className="absolute inset-0 bg-night/85" style={{ backdropFilter: 'blur(6px)' }} />
+      <motion.div initial={{ y: reduce ? 0 : 24, opacity: 0 }} animate={{ y: 0, opacity: 1 }} transition={{ duration: reduce ? 0.15 : 0.5, ease: 'easeOut' }}
+        className="relative w-full max-w-md rounded-3xl glass p-5 sm:p-6 max-h-[92vh] overflow-y-auto">
+        <button ref={closeRef} onClick={onClose} aria-label="اقفل التعليمات"
+          className="absolute top-3 left-3 w-11 h-11 rounded-full bg-night-3 ring-1 ring-white/15 flex items-center justify-center">
+          <X size={18} />
+        </button>
+        <p className="text-center text-gold font-display font-bold mb-4 mt-1">تثبيت التطبيق على آيفون</p>
+        <ol className="text-cream/80 space-y-2 pe-1" style={{ lineHeight: 2 }}>
+          <li>١ — وانت في متصفح سفاري، دوس زرار «مشاركة» اللي تحت.</li>
+          <li>٢ — اختار «إضافة إلى الشاشة الرئيسية».</li>
+          <li>٣ — دوس «إضافة»… وهتلاقي «قلبك» على شاشتك، بيفتح حتى من غير نت.</li>
+        </ol>
+        <div className="mt-6 text-center">
+          <button onClick={onClose} className="rounded-full px-8 py-3 bg-gold text-night font-bold min-h-[48px]">تمام</button>
+        </div>
+      </motion.div>
+    </motion.div>
+  )
+}
+
 // شيت مشاركة الآية كصورة ستوري 1080×1920 — معاينة حقيقية + تنزيل + مشاركة لو المتصفح بيدعمها
 function StoryShareSheet({ data, onClose }) {
   const reduce = useReducedMotion()
@@ -1540,7 +1576,7 @@ export default function App() {
   const doInstall = async () => {
     if (installEvent) {
       try { installEvent.prompt(); const r = await installEvent.userChoice; if (r?.outcome === 'accepted') setInstallEvent(null) } catch {}
-    } else if (isIOSDevice()) setShowIosHelp(h => !h)
+    } else if (isIOSDevice()) setShowIosHelp(true)
   }
   const dismissInstall = () => { setInstallDismissed(true); save('qalbik.installDismissed', true); setShowIosHelp(false) }
   const showInstallBanner = installable && !installDismissed && sessionsDone >= 1
@@ -1584,17 +1620,6 @@ export default function App() {
             <p className="font-display font-bold text-lg mb-2">اللينك ده مش شغّال</p>
             <p className="text-cream/70 text-sm mb-5" style={{ lineHeight: 1.9 }}>يمكن الهدية اتشالت، أو اللينك اتقصّ وانت بتنقله. متزعلش — الهدية بتتبعت تاني في دقيقة.</p>
             <button onClick={goHome} className="rounded-full px-6 py-3 bg-gold text-night font-bold min-h-[48px]">خدني للرئيسية</button>
-          </div>
-        )}
-        {showIosHelp && (
-          <div className="max-w-3xl mx-auto mt-2 mb-6 rounded-3xl glass p-5 sm:p-6 relative">
-            <button onClick={() => setShowIosHelp(false)} aria-label="اقفل التعليمات" className="absolute top-3 left-3 w-11 h-11 rounded-full bg-night-3 ring-1 ring-white/15 flex items-center justify-center"><X size={18} /></button>
-            <p className="font-display font-bold text-lg mb-2">تثبيت التطبيق على آيفون</p>
-            <ol className="text-cream/80 space-y-1.5 pe-2" style={{ lineHeight: 2 }}>
-              <li>١ — وانت في متصفح سفاري، دوس زرار «مشاركة» اللي تحت.</li>
-              <li>٢ — اختار «إضافة إلى الشاشة الرئيسية».</li>
-              <li>٣ — دوس «إضافة»… وهتلاقي «قلبك» على شاشتك، بيفتح حتى من غير نت.</li>
-            </ol>
           </div>
         )}
         <AnimatePresence mode="wait">
@@ -1975,6 +2000,10 @@ export default function App() {
           ))}
         </div>
       </nav>
+
+      <AnimatePresence>
+        {showIosHelp && <InstallHelpSheet onClose={() => setShowIosHelp(false)} />}
+      </AnimatePresence>
 
       <AnimatePresence>
         {story && <StoryShareSheet key={story.id} data={story} onClose={() => setStory(null)} />}

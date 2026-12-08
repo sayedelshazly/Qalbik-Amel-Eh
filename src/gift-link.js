@@ -85,7 +85,9 @@ export const decodeGiftParam = async (g) => {
 export const giftPathId = () => {
   try {
     // آخر /g/<id> في المسار — عشان اللينك اللي اتكرر مرتين (/g/<a>/g/<b>) يفتح برضه
-    const m = window.location.pathname.match(/\/g\/([A-Za-z0-9]{4,12})\/?$/)
+    const path = window.location.pathname.replace(/\/+$/, '')
+    if (!/^(?:\/g\/[A-Za-z0-9]{4,12})+$/.test(path)) return null
+    const m = path.match(/\/g\/([A-Za-z0-9]{4,12})$/)
     return m ? m[1] : null
   } catch { return null }
 }

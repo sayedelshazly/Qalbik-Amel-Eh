@@ -10,6 +10,10 @@
     {
       "source": "/g/:id/g/:id2",
       "destination": "/"
+    },
+    {
+      "source": "/g/:path*",
+      "destination": "/"
     }
   ]
 }
