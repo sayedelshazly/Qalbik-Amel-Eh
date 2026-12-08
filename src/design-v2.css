@@ -600,49 +600,30 @@ header.qk-bar .qk-barA .qk-ico[aria-pressed="true"]{
   .qk-gift-foot{ flex-direction:column; align-items:flex-start; gap:.35rem; }
 }
 
-/* ---------- 19. hero motion — معاينة بس (?anim=1 / ?anim=2) ---------- */
+/* ---------- 19. حركة دخول الهيرو — النسخة اللي اخترناها، شغالة لكل الزوار ---------- */
 /* كل الحركة transform/opacity أو رسم بالـ stroke: مفيش أي تغيير في المساحات أو اللون النهائي. */
-.qk-anim .qk-hero-greet,
-.qk-anim .qk-hero-mark{ will-change: transform, opacity; }
+.qk-hero-greet,
+.qk-hero-mark{ will-change: transform, opacity; }
 
 @keyframes qkHeroRise{ from{ opacity:0; transform:translate3d(0,10px,0) } to{ opacity:1; transform:translate3d(0,0,0) } }
 @keyframes qkHeroSettle{ from{ opacity:0; transform:scale(.94) } to{ opacity:1; transform:scale(1) } }
-@keyframes qkHeroFade{ from{ opacity:0 } to{ opacity:1 } }
-@keyframes qkHeroDraw{ from{ stroke-dashoffset:100 } to{ stroke-dashoffset:0 } }
 @keyframes qkHeroDash{ from{ opacity:0; transform:scaleX(.35) } to{ opacity:1; transform:scaleX(1) } }
 
-/* ١ — طلعة هادية: الجملة تطلع لفوق وتظهر، والشرطتين تتفتحوا من ناحية الكلام، والشمسة تستقر تحتها ببطء */
-.qk-anim--1 .qk-hero-greet{ animation: qkHeroRise 820ms cubic-bezier(.22,.61,.36,1) 60ms both; }
-.qk-anim--1 .qk-hero-greet::before,
-.qk-anim--1 .qk-hero-greet::after{ animation: qkHeroDash 650ms cubic-bezier(.22,.61,.36,1) 150ms both; }
-.qk-anim--1 .qk-hero-greet::before{ transform-origin: left center; }
-.qk-anim--1 .qk-hero-greet::after{ transform-origin: right center; }
-.qk-anim--1 .qk-hero-mark{ animation: qkHeroSettle 1000ms cubic-bezier(.22,.61,.36,1) 240ms both; }
-
-/* ٢ — الشمسة بترسم نفسها: الدايرة، وبعدها البتلات واحدة ورا التانية، وبعدها القلب؛ والجملة بتظهر في مكانها */
-.qk-anim--2 .qk-hero-greet{ animation: qkHeroFade 900ms ease-out 40ms both; }
-.qk-anim--2 .qk-hero-mark svg circle,
-.qk-anim--2 .qk-hero-mark svg path{ stroke-dasharray:100; stroke-dashoffset:100; }
-.qk-anim--2 .qk-hero-mark svg circle:first-of-type{ animation: qkHeroDraw 1300ms ease-in-out 120ms both; }
-.qk-anim--2 .qk-hero-mark svg path{ animation: qkHeroDraw 620ms ease-out both; }
-.qk-anim--2 .qk-hero-mark svg path:nth-of-type(1){ animation-delay:720ms; }
-.qk-anim--2 .qk-hero-mark svg path:nth-of-type(2){ animation-delay:790ms; }
-.qk-anim--2 .qk-hero-mark svg path:nth-of-type(3){ animation-delay:860ms; }
-.qk-anim--2 .qk-hero-mark svg path:nth-of-type(4){ animation-delay:930ms; }
-.qk-anim--2 .qk-hero-mark svg path:nth-of-type(5){ animation-delay:1000ms; }
-.qk-anim--2 .qk-hero-mark svg path:nth-of-type(6){ animation-delay:1070ms; }
-.qk-anim--2 .qk-hero-mark svg path:nth-of-type(7){ animation-delay:1140ms; }
-.qk-anim--2 .qk-hero-mark svg path:nth-of-type(8){ animation-delay:1210ms; }
-.qk-anim--2 .qk-hero-mark svg circle:last-of-type{ animation: qkHeroDraw 460ms ease-out 1330ms both; }
+/* طلعة هادية: الجملة تطلع لفوق وتظهر، والشرطتين تتفتحوا من ناحية الكلام، والشمسة تستقر تحتها ببطء —
+   وبعد ما تستقر الشمسة بتكمل لفتها الهادية (qk-mark-spin) من غير ما الحركتين يتخانقوا. */
+.qk-hero-greet{ animation: qkHeroRise 820ms cubic-bezier(.22,.61,.36,1) 60ms both; }
+.qk-hero-greet::before,
+.qk-hero-greet::after{ animation: qkHeroDash 650ms cubic-bezier(.22,.61,.36,1) 150ms both; }
+.qk-hero-greet::before{ transform-origin: left center; }
+.qk-hero-greet::after{ transform-origin: right center; }
+.qk-hero-mark{ animation: qkHeroSettle 1000ms cubic-bezier(.22,.61,.36,1) 240ms both; }
 
 /* احترام تقليل الحركة: مفيش أي أنيميشن، والشكل النهائي زي ما هو */
 @media (prefers-reduced-motion: reduce){
-  .qk-anim .qk-hero-greet,
-  .qk-anim .qk-hero-mark,
-  .qk-anim .qk-hero-greet::before,
-  .qk-anim .qk-hero-greet::after{ animation:none !important; opacity:1 !important; transform:none !important; }
-  .qk-anim .qk-hero-mark svg circle,
-  .qk-anim .qk-hero-mark svg path{ animation:none !important; stroke-dasharray:none !important; stroke-dashoffset:0 !important; }
+  .qk-hero-greet,
+  .qk-hero-mark,
+  .qk-hero-greet::before,
+  .qk-hero-greet::after{ animation:none !important; opacity:1 !important; transform:none !important; }
 }
 
 /* ---------- 20. العلامة بتلف ببطء طول ما التطبيق مفتوح (٢٤ ثانية للفة، linear) ---------- */

@@ -7,11 +7,11 @@ export const MARK_VIEWBOX = '0 0 100 100'
 const PETAL = 'M50 42 C58 36 58 24 50 15 C42 24 42 36 50 42'
 export const MARK_PETALS = Array.from({ length: 8 }, (_, i) => ({ d: PETAL, rotate: i * 45 }))
 
-export function SiteMark() {
-  // qk-mark-spin: الشمسة بتلف حول نفسها ببطء (٢٤ ثانية للفة كاملة، linear) — CSS transform بس،
-  // وبتقف خالص مع prefers-reduced-motion. الرسم نفسه ما اتغيرش.
+// spin: اللفة الهادية بتتحط بس لما الشمسة تكون هي علامة الموقع (الهيرو وشاشة الهدية).
+// الزخارف الخلفية وزوايا الكروت بتفضل ساكنة. اللفة CSS transform بس وبتقف مع prefers-reduced-motion.
+export function SiteMark({ spin = false }) {
   return (
-    <g className="qk-mark-spin" stroke={GOLD} fill="none" strokeLinecap="round" strokeLinejoin="round">
+    <g className={spin ? 'qk-mark-spin' : undefined} stroke={GOLD} fill="none" strokeLinecap="round" strokeLinejoin="round">
       {/* pathLength=100 عشان أي أنيميشن رسم بالـ stroke يقدر يستخدم نفس الأرقام لكل شكل */}
       <circle cx="50" cy="50" r="46" strokeWidth="0.7" pathLength="100" />
       {MARK_PETALS.map(({ d, rotate }) => (
