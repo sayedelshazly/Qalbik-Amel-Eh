@@ -17,6 +17,7 @@ import {
 import { SiteMark, MARK_VIEWBOX } from './mark'
 import { TopBar } from './topbar'
 import { InstallCard } from './install-card'
+import { HomeTail, Sources } from './home-tail'
 import {
   FEELINGS, SITUATIONS, getVerse, getPassage, matchFeeling, poolSorted,
   RECITERS, DEFAULT_RECITER, reciterName, audioFor, ayahSeconds, passageSeconds,
@@ -1299,6 +1300,8 @@ export default function App() {
   const [sentence, setSentence] = useState('')
   const [noMatch, setNoMatch] = useState(false)
   const [listening, setListening] = useState(false)
+  // توجيه مؤقت للمعاينة: ?v=2 بيوريك النسخة التانية من أقسام تحت الرئيسية — بيتشال بعد ما يختار
+  const tailV = (() => { try { return new URLSearchParams(window.location.search).get('v') === '2' ? 2 : 1 } catch { return 1 } })()
   const [checked, setChecked] = useState(null)
   const [showDeep, setShowDeep] = useState(false)
   const [diary, setDiary] = useState(() => load('qalbik.diary', []))
@@ -1611,34 +1614,16 @@ export default function App() {
                 </div>
               </div>
 
-              <div className="mt-10 max-w-3xl mx-auto rounded-3xl glass p-5 sm:p-6">
-                <p className="text-center text-cream/80 mb-4 text-lg">أو قُلّنا بجملة واحدة… بصوتك أو بالكتابة</p>
-                <div className="flex flex-col sm:flex-row gap-3">
-                  <input value={sentence} onChange={e => setSentence(e.target.value)} onKeyDown={e => e.key === 'Enter' && submitSentence()}
-                    placeholder="مثال: أنا خايف من الامتحان ومش عارف أنام" className="flex-1 rounded-2xl bg-night px-4 py-4 text-lg outline-none ring-1 ring-white/10 focus:ring-gold/60 placeholder:text-cream/35 min-h-[56px]" aria-label="اكتب حاسس بإيه" />
-                  <div className="flex gap-3">
-                    <button onClick={startVoice} className={`flex items-center gap-2 rounded-2xl px-5 py-4 font-semibold min-h-[56px] ${listening ? 'bg-red-900 animate-pulse' : 'bg-night-3 ring-1 ring-white/15'}`}>
-                      <Mic size={20} /> {listening ? 'بسمعك…' : 'قول بصوتك'}
-                    </button>
-                    <button onClick={submitSentence} className="flex items-center gap-2 rounded-2xl px-5 py-4 font-bold min-h-[56px] bg-gold text-night">
-                      <Send size={19} className="-scale-x-100" /> طمّني
-                    </button>
-                  </div>
-                </div>
-                {noMatch && <p className="mt-4 text-center text-gold-soft">سمعتك، ومش متأكد من شعورك بالظبط — اختار أقرب كارت من فوق وهو هيوصّلك للي يطمّنك.</p>}
-              </div>
-
-              <div className="mt-8 max-w-3xl mx-auto rounded-3xl glass p-6 sm:p-7 text-center">
-                <span className="mx-auto mb-3 w-12 h-12 rounded-full bg-gold/15 ring-1 ring-gold/40 flex items-center justify-center"><Gift size={24} className="text-gold" /></span>
-                <h3 className="font-display font-bold text-xl mb-2">ابعت طمأنينة لحد بتحبه</h3>
-                <p className="text-cream/70 mb-5 max-w-md mx-auto" style={{ lineHeight: 2 }}>في حد في بالك دلوقتي؟ ابعتله مقطع يطمّنه باسمه — اللينك بيوصله والهدية جواه.</p>
-                <button onClick={() => openGiftSend(null)} className="rounded-full px-7 py-4 bg-gold text-night font-bold min-h-[56px]">ابعتلهم اللي يطمّنهم</button>
-              </div>
-
-              <p className="mt-10 text-center text-cream/55 text-sm max-w-xl mx-auto" style={{ lineHeight: 2 }}>
-                كل آية هنا من المصحف بالرسم العثماني والتشكيل الكامل، وكل حديث بمصدره ودرجته — والمحتوى معدّ ومراجع، مش متولّد تلقائياً.
-                ولو شعورك تقيل ومستمر من فترة، الكلام مع حد بتثق فيه أو مختص خطوة مهمة جنب اللي هنا.
-              </p>
+              <HomeTail
+                v={tailV}
+                sentence={sentence}
+                setSentence={setSentence}
+                submitSentence={submitSentence}
+                startVoice={startVoice}
+                listening={listening}
+                noMatch={noMatch}
+                onGift={() => openGiftSend(null)}
+              />
             </motion.div>
           )}
 
@@ -1928,9 +1913,7 @@ export default function App() {
         )}
       </AnimatePresence>
 
-      <footer className="relative z-10 border-t border-white/5 pt-6 pb-32 text-center text-sm text-cream/50 px-4" style={{ lineHeight: 2 }}>
-        قلبك عامل ايه؟ — نصوص القرآن من المصحف الإلكتروني (alquran.cloud · الرسم العثماني)، التفسير: التفسير الميسّر، التلاوات: مشاري راشد العفاسي ومحمود خليل الحصري ومحمد صديق المنشاوي وماهر المعيقلي، والأحاديث بمصادرها المذكورة مع كل حديث.
-      </footer>
+      <Sources v={tailV} />
     </div>
   )
 }
