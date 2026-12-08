@@ -65,11 +65,6 @@ const GOLD = '#C9A24B'
 // انتقالات موحّدة بين كل الشاشات: هادية وبطيئة (دخول 0.8s / خروج 0.5s، easeOut دايماً)
 const SCREEN_IN = { duration: 0.8, ease: [0.22, 1, 0.36, 1] }
 const SCREEN_OUT = { duration: 0.5, ease: 'easeOut' }
-// معاينة شاشة إرسال الهدية — مفتاح مؤقت: ?gift=1 (تلات بطاقات) / ?gift=2 (ورقة واحدة). الافتراضي النسخة ١.
-const GIFT_VER = (() => {
-  try { return new URLSearchParams(window.location.search).get('gift') === '2' ? 2 : 1 } catch { return 1 }
-})()
-
 const load = (k, fb) => { try { const v = localStorage.getItem(k); return v ? JSON.parse(v) : fb } catch { return fb } }
 const save = (k, v) => { try { localStorage.setItem(k, JSON.stringify(v)) } catch {} }
 
@@ -1164,7 +1159,7 @@ function SituationCard({ s, i, onPick, reduce }) {
 }
 
 // شاشة المرسل: يختار شعور/موقف + اسم اللي هيبعتله + رسالة اختيارية → لينك هدية جاهز
-function GiftSendScreen({ seed, onHome, reduce, v = 1 }) {
+function GiftSendScreen({ seed, onHome, reduce }) {
   const [kind, setKind] = useState(seed?.kind || 'feeling')
   const [selId, setSelId] = useState(seed?.id || FEELINGS[0].id)
   const [to, setTo] = useState('')
@@ -1246,8 +1241,7 @@ function GiftSendScreen({ seed, onHome, reduce, v = 1 }) {
     </div>
   )
 
-  // ===== النسخة ١: تلات بطاقات مجمّعة — الهدية، التفاصيل، والزر =====
-  if (v === 1) {
+  // تلات بطاقات مجمّعة: الهدية، التفاصيل، والزر
     return (
       <div className="pt-8 max-w-xl mx-auto qk-gs">
         {head}
@@ -1294,52 +1288,6 @@ function GiftSendScreen({ seed, onHome, reduce, v = 1 }) {
         {backHome}
       </div>
     )
-  }
-
-  // ===== النسخة ٢: ورقة واحدة، أقسام مرقّمة وخطوط رفيعة =====
-  return (
-    <div className="pt-8 max-w-xl mx-auto qk-gs qk-gs--sheet">
-      {head}
-
-      <section className="qk-gs-sheet">
-        <div className="qk-gs-block">
-          <div className="qk-gs-blockhead"><span className="qk-gs-num">١</span></div>
-          <div className="qk-gs-tabs" role="tablist" aria-label="نوع الهدية">
-            {modes.map(([k, label]) => (
-              <button key={k} role="tab" aria-selected={kind === k} onClick={() => chooseKind(k)}>{label}</button>
-            ))}
-          </div>
-          <div className="flex flex-wrap gap-2 mt-4">
-            {list.map(p => (
-              <button key={p.id} onClick={() => { setSelId(p.id); setLink('') }} aria-pressed={selId === p.id}
-                className="qk-gs-chip font-display">{p.label}</button>
-            ))}
-          </div>
-        </div>
-
-        <div className="qk-gs-block">
-          <div className="qk-gs-blockhead"><span className="qk-gs-num">٢</span></div>
-          <div className="space-y-5">
-            {fields.map(f => (
-              <div key={f.id} className="qk-gs-line">
-                <label htmlFor={f.id} className="qk-gs-label">
-                  {f.label}{f.req && <span className="text-gold-soft"> *</span>}{f.opt && <span className="qk-gs-opt">{f.opt}</span>}
-                </label>
-                <input id={f.id} value={f.value} onChange={e => f.set(e.target.value)} maxLength={f.max}
-                  placeholder={f.ph} className={`qk-gs-lineinput${f.err ? ' qk-gs-lineinput--err' : ''}`} />
-                {f.err && <p className="mt-2 text-sm text-gold-soft">{f.err}</p>}
-              </div>
-            ))}
-          </div>
-        </div>
-
-        <div className="pt-6">{cta}</div>
-      </section>
-
-      {linkBlock}
-      {backHome}
-    </div>
-  )
 }
 
 export default function App() {
@@ -1895,7 +1843,7 @@ export default function App() {
 
           {screen === 'gift-send' && (
             <motion.div key="gift-send" initial={{ opacity: 0, y: 18 }} animate={{ opacity: 1, y: 0 }} exit={{ opacity: 0, transition: SCREEN_OUT }} transition={SCREEN_IN}>
-              <GiftSendScreen seed={giftSeed} onHome={goHome} reduce={reduce} v={GIFT_VER} />
+              <GiftSendScreen seed={giftSeed} onHome={goHome} reduce={reduce} />
             </motion.div>
           )}
 

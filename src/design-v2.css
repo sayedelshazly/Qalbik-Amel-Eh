@@ -671,37 +671,6 @@ header.qk-bar .qk-barA .qk-ico[aria-pressed="true"]{
   width:100%; min-height:56px; border-radius:999px; background:#C9A24B; color:#0B1426;
   font-weight:700; font-size:1.05rem; box-shadow:0 10px 30px -12px rgba(201,162,75,.55);
 }
-/* ===== النسخة ٢: ورقة واحدة، أقسام مرقّمة وخطوط رفيعة ===== */
-.qk-gs-sheet{
-  border-radius:22px; border:1px solid rgba(255,255,255,.08);
-  background:linear-gradient(180deg, rgba(255,255,255,.035), rgba(255,255,255,.01));
-  padding:18px 16px 16px;
-}
-.qk-gs-block + .qk-gs-block{ margin-top:18px; padding-top:18px; border-top:1px solid rgba(255,255,255,.07); }
-.qk-gs-blockhead{ display:flex; align-items:center; margin-bottom:12px; }
-.qk-gs-tabs{ display:flex; gap:18px; border-bottom:1px solid rgba(255,255,255,.07); }
-.qk-gs-tabs button{
-  position:relative; min-height:40px; padding:0 2px; font-size:.9rem; font-weight:700;
-  color:rgba(245,239,224,.5); transition:color .3s ease;
-}
-.qk-gs-tabs button[aria-selected="true"]{ color:#EEDCB2; }
-.qk-gs-tabs button[aria-selected="true"]::after{
-  content:""; position:absolute; inset-inline:0; bottom:-1px; height:2px; border-radius:2px; background:#C9A24B;
-}
-.qk-gs-chip{
-  min-height:40px; padding:0 14px; border-radius:999px; font-size:.88rem; font-weight:600;
-  color:rgba(245,239,224,.78); background:transparent; border:1px solid rgba(255,255,255,.1);
-  transition:background-color .3s ease, border-color .3s ease, color .3s ease;
-}
-.qk-gs-chip[aria-pressed="true"]{ background:rgba(201,162,75,.13); border-color:rgba(201,162,75,.65); color:#EEDCB2; }
-.qk-gs-lineinput{
-  width:100%; min-height:46px; padding:0 0 10px !important; border:0 !important; border-bottom:1px solid rgba(255,255,255,.14) !important;
-  border-radius:0 !important; background:transparent !important; color:#F5EFE0; font-size:1.05rem !important;
-  outline:none; transition:border-color .25s ease;
-}
-.qk-gs-lineinput::placeholder{ color:rgba(245,239,224,.24); font-size:.9rem; }
-.qk-gs-lineinput:focus{ border-bottom-color:rgba(201,162,75,.7) !important; box-shadow:none !important; }
-.qk-gs-lineinput--err{ border-bottom-color:rgba(201,162,75,.7) !important; }
 @media (prefers-reduced-motion: reduce){
-  .qk-gs-tile, .qk-gs-chip, .qk-gs-seg button, .qk-gs-tabs button, .qk-gs-input, .qk-gs-lineinput{ transition:none !important; }
+  .qk-gs-tile, .qk-gs-seg button, .qk-gs-input{ transition:none !important; }
 }
