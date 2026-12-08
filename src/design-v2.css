@@ -208,25 +208,28 @@ button[class*="min-h-[168px]"] > span:last-child{ font-size:.74rem !important; l
 
 /* ---------- 9. install prompt: two tidy versions ---------- */
 .qk-install{
-  position:relative; margin:0 auto; padding:.85rem .95rem;
+  position:relative; display:flex; align-items:flex-start; gap:.6rem;
+  margin:0 auto; padding:.85rem .95rem; padding-inline-end:2.6rem;
   border-radius:var(--r-md); border:1px solid var(--line);
   background:linear-gradient(180deg, rgba(22,38,63,.62), rgba(11,20,38,.55));
   box-shadow:var(--shadow-1), inset 0 1px 0 rgba(255,255,255,.04);
 }
 .qk-install-icon{
   display:grid; place-items:center; flex:0 0 auto;
+  width:32px; height:32px; margin-top:.1rem;
   border-radius:11px; background:var(--gold-dim); border:1px solid var(--hair-gold);
   color:var(--gold-hi);
 }
+.qk-install-body{ flex:1 1 auto; min-width:0; }
 .qk-install-title{
   margin:0; font-family:var(--font-display); font-weight:700; color:var(--cream);
   font-size:.9rem; line-height:1.55; text-wrap:balance;
 }
 .qk-install-sub{
-  margin:.2rem 0 0; font-size:.78rem; line-height:1.7; color:var(--cream-3);
+  margin:.1rem 0 0; font-size:.78rem; line-height:1.7; color:var(--cream-3);
   text-wrap:balance;
 }
-/* القفل: في ركن الكارت العلوي، بنفس مكانه في النسختين */
+/* القفل: ٣٨×٣٨ في ركن الكارت العلوي، بعيد عن الكلام */
 .qk-install-x{
   position:absolute; top:.35rem; inset-inline-end:.2rem;
   display:grid; place-items:center;
@@ -236,41 +239,15 @@ button[class*="min-h-[168px]"] > span:last-child{ font-size:.74rem !important; l
 }
 .qk-install-x:hover{ background:rgba(255,255,255,.07); color:var(--cream); }
 .qk-install-x:active{ background:rgba(255,255,255,.11); color:var(--cream); }
-.qk-install-btn{
-  height:38px; padding:0 1.15rem; border:0; border-radius:999px;
-  background:var(--gold); color:var(--ink-1);
-  font-family:var(--font-ui); font-weight:700; font-size:.8rem;
-  box-shadow:0 10px 24px -18px rgba(201,162,75,.95);
-}
-.qk-install-btn:hover{ background:var(--gold-hi); }
-
-/* أ — بترويسة، خط فاصل، وزرار ذهبي في الآخر */
-.qk-install--a .qk-install-head{
-  display:flex; align-items:flex-start; gap:.6rem; padding-inline-end:2.6rem;
-}
-.qk-install--a .qk-install-icon{ width:34px; height:34px; margin-top:.1rem; }
-.qk-install--a .qk-install-title{ flex:1 1 auto; min-width:0; }
-.qk-install--a .qk-install-sub{
-  margin-top:.5rem; padding-top:.5rem; padding-inline-start:2.75rem;
-  border-top:1px solid var(--line-2);
-}
-.qk-install--a .qk-install-foot{ margin-top:.7rem; display:flex; }
-
-/* ب — أيقونة وسطرين جنبها، والإجراء رابط ذهبي هادي */
-.qk-install--b{
-  display:flex; align-items:flex-start; gap:.6rem; padding-inline-end:2.6rem;
-}
-.qk-install--b .qk-install-icon{ width:32px; height:32px; margin-top:.1rem; }
-.qk-install--b .qk-install-body{ flex:1 1 auto; min-width:0; }
-.qk-install--b .qk-install-sub{ margin-top:.1rem; }
-.qk-install-link{
+/* الإجراء: زرار ذهبي هادي بالسهم، مش ماكل الكارت */
+.qk-install-cta{
   margin-top:.55rem; display:inline-flex; align-items:center; gap:.4rem;
   height:36px; padding:0 .9rem; border:0; border-radius:999px;
   background:var(--gold-dim); color:var(--gold-hi);
   font-family:var(--font-ui); font-weight:700; font-size:.78rem;
   box-shadow:inset 0 0 0 1px var(--hair-gold);
 }
-.qk-install-link:hover{ background:rgba(201,162,75,.2); }
+.qk-install-cta:hover{ background:rgba(201,162,75,.2); }
 
 /* ---------- 10. buttons & fields ---------- */
 button{ font-family:var(--font-ui); }
