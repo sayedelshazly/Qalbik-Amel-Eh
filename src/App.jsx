@@ -16,6 +16,7 @@ import {
 } from './sync'
 import { SiteMark, MARK_VIEWBOX } from './mark'
 import { TopBar } from './topbar'
+import { InstallCard } from './install-card'
 import {
   FEELINGS, SITUATIONS, getVerse, getPassage, matchFeeling, poolSorted,
   RECITERS, DEFAULT_RECITER, reciterName, audioFor, ayahSeconds, passageSeconds,
@@ -1565,16 +1566,9 @@ export default function App() {
               )}
 
               {showInstallBanner && (
-                <motion.div initial={{ opacity: 0, y: reduce ? 0 : 14 }} animate={{ opacity: 1, y: 0 }} transition={{ duration: 0.7, ease: 'easeOut' }}
-                  className="max-w-3xl mx-auto mb-10 rounded-3xl glass p-5 flex flex-col sm:flex-row items-center gap-4 text-center sm:text-start relative">
-                  <span className="w-12 h-12 shrink-0 rounded-full bg-gold/15 ring-1 ring-gold/40 flex items-center justify-center"><Download size={24} className="text-gold" /></span>
-                  <div className="flex-1">
-                    <p className="font-display font-bold text-lg">خلّي «قلبك عامل ايه؟» على موبايلك</p>
-                    <p className="text-cream/70" style={{ lineHeight: 1.9 }}>ثبّته كتطبيق وافتحه في أي وقت — حتى من غير نت.</p>
-                  </div>
-                  <button onClick={doInstall} className="rounded-full px-6 py-3.5 bg-gold text-night font-bold min-h-[52px] shrink-0">ثبّت التطبيق</button>
-                  <button onClick={dismissInstall} aria-label="مش دلوقتي" className="absolute top-2 left-2 w-11 h-11 rounded-full flex items-center justify-center text-cream/60 hover:text-cream"><X size={18} /></button>
-                </motion.div>
+                <div className="max-w-3xl mx-auto mb-10">
+                  <InstallCard onInstall={doInstall} onDismiss={dismissInstall} reduce={reduce} />
+                </div>
               )}
 
               <div className="grid grid-cols-2 sm:grid-cols-3 gap-3 sm:gap-4">
