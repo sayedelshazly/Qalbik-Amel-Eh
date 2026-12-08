@@ -28,7 +28,7 @@ createRoot(document.getElementById('root')).render(
 try {
   if (import.meta.env.PROD && 'serviceWorker' in navigator && /^https?:$/.test(window.location.protocol)) {
     window.addEventListener('load', () => {
-      navigator.serviceWorker.register('./sw.js').catch(() => {})
+      navigator.serviceWorker.register('/sw.js').catch(() => {})
     })
   }
 } catch {}

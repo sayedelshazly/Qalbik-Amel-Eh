@@ -5,15 +5,35 @@
   "rewrites": [
     {
       "source": "/g/:id",
-      "destination": "/"
+      "destination": "/gift"
     },
     {
       "source": "/g/:id/g/:id2",
-      "destination": "/"
+      "destination": "/gift"
     },
     {
       "source": "/g/:path*",
-      "destination": "/"
+      "destination": "/gift"
+    }
+  ],
+  "headers": [
+    {
+      "source": "/og/(.*)",
+      "headers": [
+        {
+          "key": "Cache-Control",
+          "value": "public, max-age=604800"
+        }
+      ]
+    },
+    {
+      "source": "/sw.js",
+      "headers": [
+        {
+          "key": "Cache-Control",
+          "value": "public, max-age=0, must-revalidate"
+        }
+      ]
     }
   ]
 }

@@ -14,43 +14,30 @@
 // ============================================================
 import fs from 'node:fs'
 import path from 'node:path'
-import os from 'node:os'
-import { pathToFileURL } from 'node:url'
+import { loadSiteData, surahEntries as surahEntriesOf, surahSlug, toAr, DIST, SITE } from './site-data.mjs'
 
 const ROOT = process.cwd()
-const DIST = path.join(ROOT, 'dist')
-const SRC = path.join(ROOT, 'src')
-const SITE = 'https://qalbik-amel-eh.vercel.app'
-const OG_IMAGE = `${SITE}/og-cover.png`
+const OG_HOME = `${SITE}/og/home.png`
 
-const AR_DIGITS = '٠١٢٣٤٥٦٧٨٩'
-const toAr = (n) => String(n).replace(/\d/g, (d) => AR_DIGITS[d])
+// هوية الناشر — بتتكرر في البيانات المنظمة لكل صفحة
+const PUBLISHER = {
+  '@type': 'Organization',
+  name: 'قلبك عامل ايه؟',
+  url: SITE,
+  logo: { '@type': 'ImageObject', url: `${SITE}/icons/icon-512.png` },
+}
+const crumbs = (...items) => ({
+  '@context': 'https://schema.org',
+  '@type': 'BreadcrumbList',
+  itemListElement: items.map((it, i) => ({ '@type': 'ListItem', position: i + 1, name: it.name, item: it.url })),
+})
 
 const esc = (s) => String(s ?? '')
   .replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;')
   .replace(/"/g, '&quot;')
 
-// ---------- 1. نحمّل نفس بيانات الموقع من غير ما نعيد كتابتها ----------
-// feelings.js بيستورد JSON — وNode محتاج import attributes، فبنستبدل السطرين
-// بقراءة مباشرة من الملفات ونستورد نسخة مؤقتة. صفر تكرار للبيانات.
-async function loadData() {
-  const feelingsPath = path.join(SRC, 'data', 'feelings.js')
-  let code = fs.readFileSync(feelingsPath, 'utf8')
-  code = code.replace(
-    /import verses from '\.\/verses\.json'/,
-    `const verses = JSON.parse(require$fs.readFileSync(${JSON.stringify(path.join(SRC, 'data', 'verses.json'))}, 'utf8'))`
-  ).replace(
-    /import reciterDurations from '\.\/durations\.json'/,
-    `const reciterDurations = JSON.parse(require$fs.readFileSync(${JSON.stringify(path.join(SRC, 'data', 'durations.json'))}, 'utf8'))`
-  )
-  code = `import * as require$fs from 'node:fs'\n` + code
-  const tmp = path.join(os.tmpdir(), `qalbik-feelings-${process.pid}.mjs`)
-  fs.writeFileSync(tmp, code)
-  const mod = await import(pathToFileURL(tmp).href)
-  fs.unlinkSync(tmp)
-  const verses = JSON.parse(fs.readFileSync(path.join(SRC, 'data', 'verses.json'), 'utf8'))
-  return { mod, verses }
-}
+// ---------- 1. البيانات ----------
+// التحميل المشترك في scripts/site-data.mjs (نفس اللي سكربت صور المشاركة بيستخدمه)
 
 // ---------- 2. الخطوط: نربط نفس ملفات البناء بمسمّياتها ----------
 function fontFaces() {
@@ -112,33 +99,43 @@ h2{font-family:'El Messiri',serif;font-size:1.25rem;color:var(--gold);margin:2.2
 footer{margin-top:44px;border-top:1px solid var(--line);padding-top:20px;color:rgba(245,239,224,.5);font-size:.86rem;line-height:2}
 `
 
-// ---------- 3. الهيكل المشترك ----------
-function page({ title, description, url, body, jsonLd }) {
+// ---------- 3. الميتا المشتركة ----------
+// نفس البلوك بيتحقن في صفحات البناء وفي index.html الرئيسية، عشان كل
+// صفحة تطلع بنفس الشكل في جوجل وفي كارت الواتساب/فيسبوك/تويتر.
+function headTags({ title, description, url, image, imageAlt, type = 'article', robots = 'index,follow,max-image-preview:large', jsonLd }) {
+  const img = image || OG_HOME
+  const alt = imageAlt || title
+  return `<title>${esc(title)}</title>
+<meta name="description" content="${esc(description)}">
+${url ? `<link rel="canonical" href="${url}">\n` : ''}<meta name="robots" content="${robots}">
+<meta property="og:type" content="${type}">
+<meta property="og:site_name" content="قلبك عامل ايه؟">
+<meta property="og:locale" content="ar_AR">
+<meta property="og:title" content="${esc(title)}">
+<meta property="og:description" content="${esc(description)}">
+${url ? `<meta property="og:url" content="${url}">\n` : ''}<meta property="og:image" content="${img}">
+<meta property="og:image:type" content="image/png">
+<meta property="og:image:width" content="1200">
+<meta property="og:image:height" content="630">
+<meta property="og:image:alt" content="${esc(alt)}">
+<meta name="twitter:card" content="summary_large_image">
+<meta name="twitter:title" content="${esc(title)}">
+<meta name="twitter:description" content="${esc(description)}">
+<meta name="twitter:image" content="${img}">
+<meta name="twitter:image:alt" content="${esc(alt)}">
+${jsonLd ? `<script type="application/ld+json">${JSON.stringify(jsonLd)}</script>` : ''}`
+}
+
+function page({ title, description, url, body, jsonLd, og, ogAlt, type = 'article' }) {
   return `<!doctype html>
 <html lang="ar" dir="rtl">
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
-<title>${esc(title)}</title>
-<meta name="description" content="${esc(description)}">
-<link rel="canonical" href="${url}">
-<meta property="og:type" content="article">
-<meta property="og:site_name" content="قلبك عامل ايه؟">
-<meta property="og:locale" content="ar_AR">
-<meta property="og:title" content="${esc(title)}">
-<meta property="og:description" content="${esc(description)}">
-<meta property="og:url" content="${url}">
-<meta property="og:image" content="${OG_IMAGE}">
-<meta property="og:image:width" content="1200">
-<meta property="og:image:height" content="630">
-<meta name="twitter:card" content="summary_large_image">
-<meta name="twitter:title" content="${esc(title)}">
-<meta name="twitter:description" content="${esc(description)}">
-<meta name="twitter:image" content="${OG_IMAGE}">
+${headTags({ title, description, url, image: og, imageAlt: ogAlt, type, jsonLd })}
 <meta name="theme-color" content="#0B1426">
 <link rel="icon" type="image/svg+xml" href="/favicon.svg">
 <style>${CSS_PLACEHOLDER}</style>
-${jsonLd ? `<script type="application/ld+json">${JSON.stringify(jsonLd)}</script>` : ''}
 </head>
 <body>
 <header class="top"><div class="in">
@@ -159,17 +156,12 @@ ${body}
 let CSS_PLACEHOLDER = ''
 
 // ---------- 4. بناء الصفحات ----------
-function surahSlug(name, num) {
-  const en = String(name || '').toLowerCase().replace(/[^a-z0-9]+/g, '-').replace(/^-|-$/g, '')
-  return `${num}${en ? '-' + en : ''}`
-}
-
 async function main() {
   if (!fs.existsSync(path.join(DIST, 'index.html'))) {
     throw new Error('dist/index.html مش موجود — شغّل vite build الأول')
   }
   CSS_PLACEHOLDER = CSS(fontFaces())
-  const { mod, verses } = await loadData()
+  const { mod, verses } = await loadSiteData()
   const { FEELINGS, SITUATIONS, getPassage, getVerse } = mod
 
   const urls = []
@@ -180,6 +172,22 @@ async function main() {
     title: 'آيات لكل شعور — قلبك عامل ايه؟',
     description: 'اختار اللي حاسس بيه دلوقتي: قلق، خوف، حزن، وحدة، ذنب، غضب… ولكل شعور آيات قرآنية بمعانيها وحديث صحيح ودعاء.',
     url: `${SITE}/feelings`,
+    og: `${SITE}/og/feelings.png`,
+    ogAlt: 'آيات على قد كل شعور — قلبك عامل ايه؟',
+    type: 'website',
+    jsonLd: {
+      '@context': 'https://schema.org',
+      '@type': 'CollectionPage',
+      name: 'آيات لكل شعور',
+      inLanguage: 'ar',
+      url: `${SITE}/feelings`,
+      isPartOf: { '@type': 'WebSite', name: 'قلبك عامل ايه؟', url: SITE },
+      mainEntity: {
+        '@type': 'ItemList',
+        numberOfItems: FEELINGS.length,
+        itemListElement: FEELINGS.map((f, i) => ({ '@type': 'ListItem', position: i + 1, name: f.label, url: `${SITE}/feelings/${f.id}` })),
+      },
+    },
     body: `<p class="eyebrow">فهرس</p>
 <h1>آيات على قد كل شعور</h1>
 <p class="lede">كل شعور ليه صفحته: الآيات بالرسم العثماني، معانيها من التفسير الميسّر، حديث صحيح بمصدره، ودعاء مأثور. اختار اللي حاسس بيه واقرأ على مهلك.</p>
@@ -245,43 +253,55 @@ ${deepVerse ? `<h2>وآية أعمق لو لسه تقيل عليك</h2><p class=
       title: `للي حاسس إنه ${f.label} — آيات تطمّن القلب | قلبك عامل ايه؟`,
       description: `آيات للي حاسس إنه ${f.label} من ${main.surahName.replace(/^سُورَةُ\s*/, 'سورة ')} — النص بالرسم العثماني، ومعانيها من التفسير الميسّر، وحديث صحيح بمصدره، ودعاء مأثور. من «قلبك عامل ايه؟».`,
       url: `${SITE}/feelings/${f.id}`,
+      og: `${SITE}/og/f/${f.id}.png`,
+      ogAlt: `آية للي حاسس إنه ${f.label} — قلبك عامل ايه؟`,
       body,
-      jsonLd: {
-        '@context': 'https://schema.org',
-        '@type': 'Article',
-        headline: `للي حاسس إنه ${f.label} — آيات تطمّن القلب`,
-        inLanguage: 'ar',
-        mainEntityOfPage: `${SITE}/feelings/${f.id}`,
-        isPartOf: { '@type': 'WebSite', name: 'قلبك عامل ايه؟', url: SITE },
-        about: main.ayat.map((a) => a.text).join(' ').slice(0, 300),
-      },
+      jsonLd: [
+        {
+          '@context': 'https://schema.org',
+          '@type': 'Article',
+          headline: `للي حاسس إنه ${f.label} — آيات تطمّن القلب`,
+          description: `آيات للي حاسس إنه ${f.label} من ${main.surahName.replace(/^سُورَةُ\s*/, 'سورة ')} بمعانيها من التفسير الميسّر، وحديث صحيح ودعاء مأثور.`,
+          inLanguage: 'ar',
+          mainEntityOfPage: `${SITE}/feelings/${f.id}`,
+          isPartOf: { '@type': 'WebSite', name: 'قلبك عامل ايه؟', url: SITE },
+          publisher: PUBLISHER,
+          image: `${SITE}/og/f/${f.id}.png`,
+          about: main.ayat.map((a) => a.text).join(' ').slice(0, 300),
+        },
+        crumbs(
+          { name: 'الرئيسية', url: `${SITE}/` },
+          { name: 'المشاعر', url: `${SITE}/feelings` },
+          { name: `للي حاسس إنه ${f.label}`, url: `${SITE}/feelings/${f.id}` },
+        ),
+      ],
     })
     writePage(`feelings/${f.id}.html`, html)
     urls.push(`${SITE}/feelings/${f.id}`)
   }
 
   // --- تجميع كل الآيات المستخدمة لكل سورة ---
-  const bySurah = new Map()
-  const addAyah = (surah, surahName, surahEnglish, ayah, where) => {
-    if (!bySurah.has(surah)) bySurah.set(surah, { surah, surahName, surahEnglish, ayat: new Map() })
-    const s = bySurah.get(surah)
-    if (!s.ayat.has(ayah.ref)) s.ayat.set(ayah.ref, { ...ayah, uses: [] })
-    if (where && !s.ayat.get(ayah.ref).uses.includes(where)) s.ayat.get(ayah.ref).uses.push(where)
-  }
-  for (const [key, p] of Object.entries(verses.passages)) {
-    const label = key.startsWith('sit:') ? (SITUATIONS.find((s) => `sit:${s.id}` === key)?.label || null) : (FEELINGS.find((f) => f.id === key || (f.pool || []).includes(key))?.label || null)
-    for (const a of p.ayat) addAyah(p.surah, p.surahName, p.surahEnglish, a, label)
-  }
-  for (const [ref, v] of Object.entries(verses.verses)) {
-    const label = FEELINGS.find((f) => f.deepRef === ref)?.label || null
-    addAyah(Number(ref.split(':')[0]), v.surahName, v.surahEnglish, v, label)
-  }
-
-  const surahEntries = [...bySurah.values()].sort((a, b) => a.surah - b.surah)
+  const surahEntries = surahEntriesOf(mod, verses)
   const idxSurahs = page({
     title: 'السور اللي فيها آيات الطمأنينة — قلبك عامل ايه؟',
     description: 'كل سورة فيها آيات من «قلبك عامل ايه؟» — اقرأ الآيات بمعانيها، واعرف كل آية بتطمّن مين.',
     url: `${SITE}/surahs`,
+    og: `${SITE}/og/surahs.png`,
+    ogAlt: 'السور اللي فيها آيات الطمأنينة — قلبك عامل ايه؟',
+    type: 'website',
+    jsonLd: {
+      '@context': 'https://schema.org',
+      '@type': 'CollectionPage',
+      name: 'السور اللي فيها آيات الطمأنينة',
+      inLanguage: 'ar',
+      url: `${SITE}/surahs`,
+      isPartOf: { '@type': 'WebSite', name: 'قلبك عامل ايه؟', url: SITE },
+      mainEntity: {
+        '@type': 'ItemList',
+        numberOfItems: surahEntries.length,
+        itemListElement: surahEntries.map((s, i) => ({ '@type': 'ListItem', position: i + 1, name: s.surahName, url: `${SITE}/surahs/${surahSlug(s.surahEnglish, s.surah)}` })),
+      },
+    },
     body: `<p class="eyebrow">فهرس</p>
 <h1>السور اللي فيها آيات الطمأنينة</h1>
 <p class="lede">دي السور اللي بنستخدم آياتها في حزم الطمأنينة — كل سورة بصفحتها، فيها الآيات ومعانيها والمواقف اللي بتناسبها.</p>
@@ -307,7 +327,27 @@ ${ayat.map((a) => `<div class="card"><p class="ayah">${esc(a.text)} <span class=
       title: `${s.surahName} — آياتها اللي بتطمّن القلب | قلبك عامل ايه؟`,
       description: `آيات سورة ${s.surahName.replace(/^سُورَةُ\s*/, '')} المستخدمة في «قلبك عامل ايه؟» بمعانيها من التفسير الميسّر، والمواقف اللي بتناسبها.`,
       url: `${SITE}/surahs/${surahSlug(s.surahEnglish, s.surah)}`,
+      og: `${SITE}/og/s/${surahSlug(s.surahEnglish, s.surah)}.png`,
+      ogAlt: `${s.surahName} — آياتها اللي بتطمّن القلب | قلبك عامل ايه؟`,
       body,
+      jsonLd: [
+        {
+          '@context': 'https://schema.org',
+          '@type': 'Article',
+          headline: `${s.surahName} — آياتها اللي بتطمّن القلب`,
+          description: `آيات سورة ${s.surahName.replace(/^سُورَةُ\s*/, '')} المستخدمة في «قلبك عامل ايه؟» بمعانيها من التفسير الميسّر.`,
+          inLanguage: 'ar',
+          mainEntityOfPage: `${SITE}/surahs/${surahSlug(s.surahEnglish, s.surah)}`,
+          isPartOf: { '@type': 'WebSite', name: 'قلبك عامل ايه؟', url: SITE },
+          publisher: PUBLISHER,
+          image: `${SITE}/og/s/${surahSlug(s.surahEnglish, s.surah)}.png`,
+        },
+        crumbs(
+          { name: 'الرئيسية', url: `${SITE}/` },
+          { name: 'السور', url: `${SITE}/surahs` },
+          { name: s.surahName, url: `${SITE}/surahs/${surahSlug(s.surahEnglish, s.surah)}` },
+        ),
+      ],
     })
     writePage(`surahs/${surahSlug(s.surahEnglish, s.surah)}.html`, html)
     urls.push(`${SITE}/surahs/${surahSlug(s.surahEnglish, s.surah)}`)
@@ -322,7 +362,133 @@ ${[`${SITE}/`, ...urls].map((u) => `  <url><loc>${u}</loc><lastmod>${today}</las
 `
   fs.writeFileSync(path.join(DIST, 'sitemap.xml'), sitemap)
   fs.writeFileSync(path.join(DIST, 'robots.txt'), `User-agent: *\nAllow: /\n\nSitemap: ${SITE}/sitemap.xml\n`)
+  writeShells()
   console.log(`prerender: ${FEELINGS.length} feeling pages, ${surahEntries.length} surah pages, sitemap with ${urls.length + 1} URLs`)
+}
+
+// ---------- 5. الرئيسية وصفحة الهدية و404 ----------
+// الرئيسية بتطلع من index.html بعد البناء: بنحط العنوان والوصف والكارت
+// والبيانات المنظمة، وبنعمل preload لأهم خطين قبل الـ CSS عشان أول رسم
+// للنص ميتأخرش.
+const HOME_DESC = 'اختار اللي حاسس بيه — قلق، خوف، حزن، وحدة، ذنب، غضب — وخُد آيات قرآنية بمعانيها وحديث صحيح ودعاء، بصوت قارئ تحبه. تطبيق عربي مجاني، ويشتغل أوفلاين.'
+const GIFT_DESC = 'حد بعتلك هدية على قد اللي انت فيه: آية قرآنية بمعناها، وحديث صحيح، ودعاء. افتحها من قلبك عامل ايه؟'
+
+function injectHead(html, tags) {
+  if (!html.includes('</head>')) throw new Error('index.html: مفيش </head>')
+  const out = html
+    .replace(/\s*<meta name="description"[^>]*>/, '')
+    .replace(/\s*<title>[^<]*<\/title>/, '')
+  return out.replace('</head>', `${tags}\n  </head>`)
+}
+
+function fontFile(needle, weight) {
+  const dir = path.join(DIST, 'assets')
+  if (!fs.existsSync(dir)) return null
+  return fs.readdirSync(dir).find((f) => f.includes(needle) && f.includes(`-${weight}-normal`) && f.endsWith('.woff2')) || null
+}
+
+function writeShells() {
+  const indexPath = path.join(DIST, 'index.html')
+  const raw = fs.readFileSync(indexPath, 'utf8')
+
+  const homeTags = headTags({
+    title: 'قلبك عامل ايه؟ — آيات تطمّن قلبك على قد اللي حاسس بيه',
+    description: HOME_DESC,
+    url: `${SITE}/`,
+    image: `${SITE}/og/home.png`,
+    imageAlt: 'قلبك عامل ايه؟ — آيات على قد اللي حاسس بيه',
+    type: 'website',
+    jsonLd: [
+      {
+        '@context': 'https://schema.org',
+        '@type': 'WebSite',
+        name: 'قلبك عامل ايه؟',
+        alternateName: 'قلبك',
+        url: `${SITE}/`,
+        inLanguage: 'ar',
+        description: HOME_DESC,
+        publisher: PUBLISHER,
+      },
+      {
+        '@context': 'https://schema.org',
+        '@type': 'WebApplication',
+        name: 'قلبك عامل ايه؟',
+        url: `${SITE}/`,
+        applicationCategory: 'LifestyleApplication',
+        operatingSystem: 'Web',
+        browserRequirements: 'requires JavaScript',
+        inLanguage: 'ar',
+        description: HOME_DESC,
+        image: `${SITE}/og/home.png`,
+        screenshot: `${SITE}/og/home.png`,
+        isAccessibleForFree: true,
+        featureList: [
+          'آيات على قد ٢٤ إحساس وموقف',
+          'التفسير الميسّر مع كل آية',
+          'تلاوة بستة قرّاء',
+          'دفتر وسور محفوظة على الجهاز',
+          'هدية بلينك مشاركة',
+        ],
+      },
+    ],
+  })
+
+  const preloads = [
+    fontFile('el-messiri-arabic', 700),
+    fontFile('ibm-plex-sans-arabic-arabic', 400),
+    fontFile('amiri-quran-arabic', 400),
+  ]
+    .filter(Boolean)
+    .map((f) => `<link rel="preload" href="/assets/${f}" as="font" type="font/woff2" crossorigin>`)
+    .join('\n    ')
+
+  fs.writeFileSync(indexPath, injectHead(raw, `${preloads ? preloads + '\n    ' : ''}${homeTags}`))
+
+  // صفحة الهدية: نفس التطبيق بالحرف، بس بعنوان وكارت الهدية.
+  // vercel.json بيوجّه /g/* عليها، فواتساب وفيسبوك بياخدوا كارت محترم،
+  // والتطبيق بيفتح عادي ويقرأ /g/<id> ويعرض الهدية.
+  fs.writeFileSync(path.join(DIST, 'gift.html'), injectHead(raw, headTags({
+    title: 'هدية على قد حالك — قلبك عامل ايه؟',
+    description: GIFT_DESC,
+    url: null,
+    image: `${SITE}/og/gift.png`,
+    imageAlt: 'هدية من قلبك عامل ايه؟',
+    type: 'website',
+    robots: 'noindex,follow',
+  })))
+
+  // صفحة 404 عربية بدل صفحة فيرسل الإنجليزية
+  fs.writeFileSync(path.join(DIST, '404.html'), `<!doctype html>
+<html lang="ar" dir="rtl">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+${headTags({
+    title: 'الصفحة مش موجودة — قلبك عامل ايه؟',
+    description: 'اللينك ده مش شغّال. ارجع للرئيسية واختار اللي حاسس بيه.',
+    url: null,
+    image: `${SITE}/og/home.png`,
+    imageAlt: 'قلبك عامل ايه؟',
+    type: 'website',
+    robots: 'noindex,follow',
+  })}
+<meta name="theme-color" content="#0B1426">
+<link rel="icon" type="image/svg+xml" href="/favicon.svg">
+<style>${CSS_PLACEHOLDER}</style>
+</head>
+<body>
+<header class="top"><div class="in"><a class="brand" href="/"><span class="dot"></span>قلبك عامل ايه؟</a></div></header>
+<div class="wrap">
+<p class="eyebrow">٤٠٤</p>
+<h1>الصفحة دي مش موجودة</h1>
+<p class="lede">يمكن اللينك قديم أو مكتوب غلط. متقلقش، اللي يطمّن قلبك موجود في مكانه.</p>
+<p><a class="cta" href="/">افتح التطبيق</a></p>
+<ul class="links"><li><a href="/feelings">كل المشاعر</a></li><li><a href="/surahs">السور</a></li></ul>
+<footer><p>لو وصلت هنا من لينك هدية، اتأكد إن اللينك كامل زي ما اتبعتلك بالظبط.</p></footer>
+</div>
+</body>
+</html>
+`)
 }
 
 function writePage(rel, html) {
