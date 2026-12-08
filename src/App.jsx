@@ -65,6 +65,11 @@ const GOLD = '#C9A24B'
 // انتقالات موحّدة بين كل الشاشات: هادية وبطيئة (دخول 0.8s / خروج 0.5s، easeOut دايماً)
 const SCREEN_IN = { duration: 0.8, ease: [0.22, 1, 0.36, 1] }
 const SCREEN_OUT = { duration: 0.5, ease: 'easeOut' }
+// معاينة شاشة إرسال الهدية — مفتاح مؤقت: ?gift=1 (تلات بطاقات) / ?gift=2 (ورقة واحدة). الافتراضي النسخة ١.
+const GIFT_VER = (() => {
+  try { return new URLSearchParams(window.location.search).get('gift') === '2' ? 2 : 1 } catch { return 1 }
+})()
+
 const load = (k, fb) => { try { const v = localStorage.getItem(k); return v ? JSON.parse(v) : fb } catch { return fb } }
 const save = (k, v) => { try { localStorage.setItem(k, JSON.stringify(v)) } catch {} }
 
@@ -1159,7 +1164,7 @@ function SituationCard({ s, i, onPick, reduce }) {
 }
 
 // شاشة المرسل: يختار شعور/موقف + اسم اللي هيبعتله + رسالة اختيارية → لينك هدية جاهز
-function GiftSendScreen({ seed, onHome, reduce }) {
+function GiftSendScreen({ seed, onHome, reduce, v = 1 }) {
   const [kind, setKind] = useState(seed?.kind || 'feeling')
   const [selId, setSelId] = useState(seed?.id || FEELINGS[0].id)
   const [to, setTo] = useState('')
@@ -1185,83 +1190,154 @@ function GiftSendScreen({ seed, onHome, reduce }) {
     try { await navigator.clipboard.writeText(link); setCopied(true); setTimeout(() => setCopied(false), 3000) } catch {}
   }
   const waText = encodeURIComponent(`يا ${cleanText(to, 30)}، حد بيحبك باعتلك طمأنينة من «قلبك عامل ايه؟» 💛\nافتح اللينك واسمع على مهلك:\n${link}`)
-  const inputCls = 'w-full rounded-2xl bg-night px-4 py-4 text-lg outline-none ring-1 ring-white/10 focus:ring-gold/60 placeholder:text-cream/35 min-h-[56px]'
 
+  // الحقول التلاتة — نفس النصوص والتحقق بالظبط، الاختلاف في الشكل بس
+  const fields = [
+    { id: 'gift-to', value: to, max: 30, label: 'اسم اللي هتبعتله', req: true, ph: 'مثال: أحمد',
+      set: (x) => { setTo(x); setErr(false); setLink('') }, err: err ? 'اكتب اسم اللي هتبعتله الأول — الهدية بتوصل باسمه.' : '' },
+    { id: 'gift-msg', value: msg, max: 140, label: 'رسالة منك', opt: '(اختياري)', ph: 'مثال: سمعتها وافتكرتك… ربنا يطمّن قلبك',
+      set: (x) => { setMsg(x); setLink('') } },
+    { id: 'gift-from', value: from, max: 30, label: 'اسمك', opt: '(اختياري — هيظهر «من: اسمك»)', ph: 'اسمك أو لقب يعرفه بيك',
+      set: (x) => { setFrom(x); setLink('') } },
+  ]
+
+  const modes = [['feeling', 'شعور بيعدّي بيه'], ['situation', 'موقف هو فيه']]
+
+  const linkBlock = (
+    <AnimatePresence>
+      {link && (
+        <motion.div initial={{ opacity: 0, y: reduce ? 0 : 14 }} animate={{ opacity: 1, y: 0 }} exit={{ opacity: 0 }} transition={{ duration: 0.6, ease: 'easeOut' }}
+          className="mt-8 rounded-3xl glass p-5 sm:p-6">
+          <p className="text-center text-gold-soft font-display font-bold text-lg mb-1">هديتك جاهزة</p>
+          <p className="text-center text-cream/65 mb-4">اللينك نفسه فيه الهدية — اللي يفتحه هيلاقيها مستنياه باسمه.</p>
+          <input readOnly value={link} dir="ltr" onFocus={e => e.target.select()} aria-label="لينك الهدية"
+            className="w-full rounded-2xl bg-night px-4 py-3.5 text-sm text-left outline-none ring-1 ring-gold/40 text-cream/85 min-h-[52px]" />
+          <div className="flex flex-wrap justify-center gap-3 mt-5">
+            <a href={`https://wa.me/?text=${waText}`} target="_blank" rel="noreferrer"
+              className="inline-flex items-center gap-2 rounded-full px-6 py-3.5 bg-[#1FA855] text-white font-bold min-h-[52px]">
+              <MessageCircle size={20} /> ابعتها واتساب
+            </a>
+            <motion.button whileTap={{ scale: 0.95 }} onClick={copy} aria-live="polite"
+              className={`inline-flex items-center gap-2 rounded-full px-6 py-3.5 ring-1 font-bold min-h-[52px] transition ${copied ? 'bg-gold/20 ring-gold/70 text-gold-soft' : 'bg-night-3 ring-white/15'}`}>
+              {copied ? <Check size={19} className="text-gold" /> : <Copy size={19} />} {copied ? 'اتنسخ — ابعته في أي مكان' : 'انسخ اللينك'}
+            </motion.button>
+          </div>
+        </motion.div>
+      )}
+    </AnimatePresence>
+  )
+
+  const head = (
+    <div className="text-center mb-9">
+      <span className="mx-auto mb-5 w-14 h-14 rounded-full bg-gold/12 ring-1 ring-gold/35 flex items-center justify-center"><Gift size={26} className="text-gold" /></span>
+      <h2 className="text-3xl font-bold font-display mb-3">ابعت طمأنينة لحد بتحبه</h2>
+      <p className="text-cream/60 text-base mx-auto max-w-[30ch]" style={{ lineHeight: 1.9 }}>اختار اللي يناسبه، واكتب اسمه — واللينك هيوصله بالهدية جواه، باسمه.</p>
+      {seedPack && <p className="mt-4 inline-block rounded-full bg-night-3 ring-1 ring-gold/35 text-gold-soft px-4 py-1.5 text-sm">هنبدأ بنفس اللي سمعته: {seedPack.label} — وتقدر تغيّره من تحت</p>}
+    </div>
+  )
+
+  const cta = (
+    <motion.button whileTap={reduce ? undefined : { scale: 0.97 }} onClick={make} className="qk-gs-cta">جهّز لينك الهدية</motion.button>
+  )
+
+  const backHome = (
+    <div className="text-center mt-10">
+      <button onClick={onHome} className="rounded-full px-7 py-3.5 bg-night-2 ring-1 ring-white/12 min-h-[52px] text-cream/80">ارجع للبداية</button>
+    </div>
+  )
+
+  // ===== النسخة ١: تلات بطاقات مجمّعة — الهدية، التفاصيل، والزر =====
+  if (v === 1) {
+    return (
+      <div className="pt-8 max-w-xl mx-auto qk-gs">
+        {head}
+
+        <section className="qk-gs-card p-4 sm:p-5 mb-4">
+          <div className="flex items-center gap-2.5 mb-4">
+            <span className="qk-gs-num">١</span>
+            <span className="qk-gs-rule" />
+          </div>
+          <div className="qk-gs-seg mb-4" role="tablist" aria-label="نوع الهدية">
+            {modes.map(([k, label]) => (
+              <button key={k} role="tab" aria-selected={kind === k} onClick={() => chooseKind(k)}>{label}</button>
+            ))}
+          </div>
+          <div className="grid grid-cols-2 min-[360px]:grid-cols-3 gap-2">
+            {list.map(p => (
+              <button key={p.id} onClick={() => { setSelId(p.id); setLink('') }} aria-pressed={selId === p.id}
+                className="qk-gs-tile font-display text-[0.98rem]">{p.label}</button>
+            ))}
+          </div>
+        </section>
+
+        <section className="qk-gs-card p-4 sm:p-5 mb-4">
+          <div className="flex items-center gap-2.5 mb-4">
+            <span className="qk-gs-num">٢</span>
+            <span className="qk-gs-rule" />
+          </div>
+          <div className="space-y-4">
+            {fields.map(f => (
+              <div key={f.id}>
+                <label htmlFor={f.id} className="qk-gs-label">
+                  {f.label}{f.req && <span className="text-gold-soft"> *</span>}{f.opt && <span className="qk-gs-opt">{f.opt}</span>}
+                </label>
+                <input id={f.id} value={f.value} onChange={e => f.set(e.target.value)} maxLength={f.max}
+                  placeholder={f.ph} className={`qk-gs-input${f.err ? ' qk-gs-input--err' : ''}`} />
+                {f.err && <p className="mt-2 text-sm text-gold-soft">{f.err}</p>}
+              </div>
+            ))}
+          </div>
+        </section>
+
+        <div className="text-center mt-6">{cta}</div>
+        {linkBlock}
+        {backHome}
+      </div>
+    )
+  }
+
+  // ===== النسخة ٢: ورقة واحدة، أقسام مرقّمة وخطوط رفيعة =====
   return (
-    <div className="pt-8 max-w-3xl mx-auto">
-      <div className="text-center mb-8">
-        <span className="mx-auto mb-4 w-14 h-14 rounded-full bg-gold/15 ring-1 ring-gold/40 flex items-center justify-center"><Gift size={28} className="text-gold" /></span>
-        <h2 className="text-3xl font-bold font-display mb-2">ابعت طمأنينة لحد بتحبه</h2>
-        <p className="text-cream/65 text-lg" style={{ lineHeight: 2 }}>اختار اللي يناسبه، واكتب اسمه — واللينك هيوصله بالهدية جواه، باسمه.</p>
-        {seedPack && <p className="mt-3 inline-block rounded-full bg-night-3 ring-1 ring-gold/40 text-gold-soft px-4 py-1.5 text-sm">هنبدأ بنفس اللي سمعته: {seedPack.label} — وتقدر تغيّره من تحت</p>}
-      </div>
+    <div className="pt-8 max-w-xl mx-auto qk-gs qk-gs--sheet">
+      {head}
 
-      <div className="flex justify-center gap-3 mb-6" role="tablist" aria-label="نوع الهدية">
-        {[['feeling', 'شعور بيعدّي بيه'], ['situation', 'موقف هو فيه']].map(([k, label]) => (
-          <button key={k} role="tab" aria-selected={kind === k} onClick={() => chooseKind(k)}
-            className={`rounded-full px-6 py-3.5 font-bold min-h-[52px] transition ${kind === k ? 'bg-gold text-night' : 'bg-night-3 ring-1 ring-white/15'}`}>{label}</button>
-        ))}
-      </div>
-
-      <div className="grid grid-cols-3 sm:grid-cols-4 gap-2.5 mb-8">
-        {list.map(p => (
-          <button key={p.id} onClick={() => { setSelId(p.id); setLink('') }} aria-pressed={selId === p.id}
-            className={`rounded-2xl px-3 py-3.5 min-h-[52px] text-base font-semibold font-display transition ${selId === p.id ? 'bg-gold/20 text-gold-soft ring-2 ring-gold' : 'bg-night-2 ring-1 ring-white/10 hover:ring-white/25'}`}>
-            <span className="inline-block w-2.5 h-2.5 rounded-full ms-1.5 align-middle" style={{ background: p.color }} />{p.label}
-          </button>
-        ))}
-      </div>
-
-      <div className="space-y-4">
-        <div>
-          <label htmlFor="gift-to" className="block mb-2 text-cream/80 font-semibold">اسم اللي هتبعتله <span className="text-gold-soft">*</span></label>
-          <input id="gift-to" value={to} onChange={e => { setTo(e.target.value); setErr(false); setLink('') }} maxLength={30}
-            placeholder="مثال: أحمد" className={inputCls} />
-          {err && <p className="mt-2 text-gold-soft">اكتب اسم اللي هتبعتله الأول — الهدية بتوصل باسمه.</p>}
+      <section className="qk-gs-sheet">
+        <div className="qk-gs-block">
+          <div className="qk-gs-blockhead"><span className="qk-gs-num">١</span></div>
+          <div className="qk-gs-tabs" role="tablist" aria-label="نوع الهدية">
+            {modes.map(([k, label]) => (
+              <button key={k} role="tab" aria-selected={kind === k} onClick={() => chooseKind(k)}>{label}</button>
+            ))}
+          </div>
+          <div className="flex flex-wrap gap-2 mt-4">
+            {list.map(p => (
+              <button key={p.id} onClick={() => { setSelId(p.id); setLink('') }} aria-pressed={selId === p.id}
+                className="qk-gs-chip font-display">{p.label}</button>
+            ))}
+          </div>
         </div>
-        <div>
-          <label htmlFor="gift-msg" className="block mb-2 text-cream/80 font-semibold">رسالة منك <span className="text-cream/50 font-normal">(اختياري)</span></label>
-          <input id="gift-msg" value={msg} onChange={e => { setMsg(e.target.value); setLink('') }} maxLength={140}
-            placeholder="مثال: سمعتها وافتكرتك… ربنا يطمّن قلبك" className={inputCls} />
+
+        <div className="qk-gs-block">
+          <div className="qk-gs-blockhead"><span className="qk-gs-num">٢</span></div>
+          <div className="space-y-5">
+            {fields.map(f => (
+              <div key={f.id} className="qk-gs-line">
+                <label htmlFor={f.id} className="qk-gs-label">
+                  {f.label}{f.req && <span className="text-gold-soft"> *</span>}{f.opt && <span className="qk-gs-opt">{f.opt}</span>}
+                </label>
+                <input id={f.id} value={f.value} onChange={e => f.set(e.target.value)} maxLength={f.max}
+                  placeholder={f.ph} className={`qk-gs-lineinput${f.err ? ' qk-gs-lineinput--err' : ''}`} />
+                {f.err && <p className="mt-2 text-sm text-gold-soft">{f.err}</p>}
+              </div>
+            ))}
+          </div>
         </div>
-        <div>
-          <label htmlFor="gift-from" className="block mb-2 text-cream/80 font-semibold">اسمك <span className="text-cream/50 font-normal">(اختياري — هيظهر «من: اسمك»)</span></label>
-          <input id="gift-from" value={from} onChange={e => { setFrom(e.target.value); setLink('') }} maxLength={30}
-            placeholder="اسمك أو لقب يعرفه بيك" className={inputCls} />
-        </div>
-      </div>
 
-      <div className="text-center mt-8">
-        <motion.button whileTap={{ scale: 0.96 }} onClick={make} className="rounded-full px-8 py-4 bg-gold text-night font-bold text-lg min-h-[56px]">
-          جهّز لينك الهدية
-        </motion.button>
-      </div>
+        <div className="pt-6">{cta}</div>
+      </section>
 
-      <AnimatePresence>
-        {link && (
-          <motion.div initial={{ opacity: 0, y: reduce ? 0 : 14 }} animate={{ opacity: 1, y: 0 }} exit={{ opacity: 0 }} transition={{ duration: 0.6, ease: 'easeOut' }}
-            className="mt-8 rounded-3xl glass p-5 sm:p-6">
-            <p className="text-center text-gold-soft font-display font-bold text-lg mb-1">هديتك جاهزة</p>
-            <p className="text-center text-cream/65 mb-4">اللينك نفسه فيه الهدية — اللي يفتحه هيلاقيها مستنياه باسمه.</p>
-            <input readOnly value={link} dir="ltr" onFocus={e => e.target.select()} aria-label="لينك الهدية"
-              className="w-full rounded-2xl bg-night px-4 py-3.5 text-sm text-left outline-none ring-1 ring-gold/40 text-cream/85 min-h-[52px]" />
-            <div className="flex flex-wrap justify-center gap-3 mt-5">
-              <a href={`https://wa.me/?text=${waText}`} target="_blank" rel="noreferrer"
-                className="inline-flex items-center gap-2 rounded-full px-6 py-3.5 bg-[#1FA855] text-white font-bold min-h-[52px]">
-                <MessageCircle size={20} /> ابعتها واتساب
-              </a>
-              <motion.button whileTap={{ scale: 0.95 }} onClick={copy} aria-live="polite"
-                className={`inline-flex items-center gap-2 rounded-full px-6 py-3.5 ring-1 font-bold min-h-[52px] transition ${copied ? 'bg-gold/20 ring-gold/70 text-gold-soft' : 'bg-night-3 ring-white/15'}`}>
-                {copied ? <Check size={19} className="text-gold" /> : <Copy size={19} />} {copied ? 'اتنسخ — ابعته في أي مكان' : 'انسخ اللينك'}
-              </motion.button>
-            </div>
-          </motion.div>
-        )}
-      </AnimatePresence>
-
-      <div className="text-center mt-10">
-        <button onClick={onHome} className="rounded-full px-7 py-4 bg-night-2 ring-1 ring-white/15 min-h-[56px]">ارجع للبداية</button>
-      </div>
+      {linkBlock}
+      {backHome}
     </div>
   )
 }
@@ -1819,7 +1895,7 @@ export default function App() {
 
           {screen === 'gift-send' && (
             <motion.div key="gift-send" initial={{ opacity: 0, y: 18 }} animate={{ opacity: 1, y: 0 }} exit={{ opacity: 0, transition: SCREEN_OUT }} transition={SCREEN_IN}>
-              <GiftSendScreen seed={giftSeed} onHome={goHome} reduce={reduce} />
+              <GiftSendScreen seed={giftSeed} onHome={goHome} reduce={reduce} v={GIFT_VER} />
             </motion.div>
           )}
 
