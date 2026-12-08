@@ -18,6 +18,7 @@ import { SiteMark, MARK_VIEWBOX } from './mark'
 import { TopBar } from './topbar'
 import { InstallCard } from './install-card'
 import { HomeTail, Sources } from './home-tail'
+import { encodeGiftParam, decodeGiftParam, giftPathId, createGiftInCloud, readGiftFromCloud } from './gift-link.js'
 import {
   FEELINGS, SITUATIONS, getVerse, getPassage, matchFeeling, poolSorted,
   RECITERS, DEFAULT_RECITER, reciterName, audioFor, ayahSeconds, passageSeconds,
@@ -83,8 +84,9 @@ const bumpStreak = (prev) => {
   return { last: today, count, best: Math.max(count, Number(prev.best) || 0) }
 }
 
-// ===== ابعت طمأنينة لحد: الهدية بتسافر جوه اللينك نفسه (من غير أي باك إند) =====
-// صيغة اللينك: ?g=<base64url JSON> — الحمولة {to, k:'f'|'s', id, msg?, from?}
+// ===== ابعت طمأنينة لحد: الهدية بتسافر جوه اللينك نفسه =====
+// الصيغة القديمة (?g=<base64url JSON>) لسه بتتقرأ زي ما هي، والجديدة أصغر بكتير (شف src/gift-link.js)،
+// ولما مفاتيح Supabase تكون موجودة اللينك بيبقى قصير خالص: /g/<id>
 // أي نص بيدخل من اللينك بيتنضّف ويتقصّ وبيتعرض كنص عادي بس (مفيش HTML بيتنفذ).
 const cleanText = (s, max) => String(s ?? '').replace(/[\u0000-\u001F\u007F<>]/g, ' ').replace(/\s+/g, ' ').trim().slice(0, max)
 const b64urlEncode = (obj) => {
@@ -97,20 +99,43 @@ const b64urlDecode = (str) => {
   const bin = atob(str.replace(/-/g, '+').replace(/_/g, '/'))
   return JSON.parse(new TextDecoder().decode(Uint8Array.from(bin, c => c.charCodeAt(0))))
 }
-const buildGiftLink = (gift) => `${window.location.href.split(/[?#]/)[0]}?g=${b64urlEncode(gift)}`
-// لينك هدية سليم → {to, msg, from, pack} — أي حاجة بايظة بتترجع null وبتتطنّش بهدوء
-const parseGift = () => {
+// أي حمولة خام (من أي صيغة) → {to, msg, from, pack} بعد التنضيف والتحقق
+const giftFromRaw = (raw) => {
+  const to = cleanText(raw && raw.to, 30)
+  if (!to) return null
+  const pack = raw.k === 's' ? SITUATIONS.find(s => s.id === raw.id)
+    : raw.k === 'f' ? FEELINGS.find(f => f.id === raw.id) : null
+  if (!pack) return null
+  return { to, msg: cleanText(raw.msg, 140), from: cleanText(raw.from, 30), pack }
+}
+// القديمة بس — قراءة فورية من غير انتظار عشان اللينكات اللي اتبعتت تفتح على طول
+const parseLegacyGift = () => {
   try {
     const g = new URLSearchParams(window.location.search).get('g')
-    if (!g || g.length > 1500) return null
-    const raw = b64urlDecode(g)
-    const to = cleanText(raw.to, 30)
-    if (!to) return null
-    const pack = raw.k === 's' ? SITUATIONS.find(s => s.id === raw.id)
-      : raw.k === 'f' ? FEELINGS.find(f => f.id === raw.id) : null
-    if (!pack) return null
-    return { to, msg: cleanText(raw.msg, 140), from: cleanText(raw.from, 30), pack }
+    if (!g || g.length > 1500 || g[0] === 'z') return null
+    return giftFromRaw(b64urlDecode(g))
   } catch { return null }
+}
+// أي لينك هدية: قديم / مضغوط / قصير على Supabase
+const resolveGift = async () => {
+  try {
+    const pid = giftPathId()
+    if (pid) return giftFromRaw(await readGiftFromCloud(pid))
+    const g = new URLSearchParams(window.location.search).get('g')
+    if (!g || g.length > 1500) return null
+    return giftFromRaw(await decodeGiftParam(g))
+  } catch { return null }
+}
+const hasGiftInUrl = () => {
+  try { return Boolean(giftPathId() || new URLSearchParams(window.location.search).get('g')) } catch { return false }
+}
+// القصير لو Supabase متظبّط، وإلا اللينك المضغوط، وإلا الصيغة القديمة (شبكة أمان)
+const buildGiftLink = async (gift) => {
+  const base = window.location.href.split(/[?#]/)[0].replace(/\/+$/, '')
+  const id = await createGiftInCloud(gift)
+  if (id) return `${base}/g/${id}`
+  const packed = await encodeGiftParam(gift)
+  return `${base}/?g=${packed || b64urlEncode(gift)}`
 }
 // تحية على قد الساعة — صباح/نهار/مسا/سكون الليل، من غير وعود تنبيهات وهمية
 const greetingNow = () => {
@@ -1186,12 +1211,13 @@ function GiftSendScreen({ seed, onHome, reduce }) {
     const g = { to: name, k: kind === 'feeling' ? 'f' : 's', id: selId }
     const m = cleanText(msg, 140); if (m) g.msg = m
     const fr = cleanText(from, 30); if (fr) g.from = fr
-    setLink(buildGiftLink(g)); setCopied(false)
+    setLink(''); setCopied(false)
+    buildGiftLink(g).then(l => setLink(l)).catch(() => {})
   }
   const copy = async () => {
     try { await navigator.clipboard.writeText(link); setCopied(true); setTimeout(() => setCopied(false), 3000) } catch {}
   }
-  const waText = encodeURIComponent(`يا ${cleanText(to, 30)}، حد بيحبك باعتلك طمأنينة من «قلبك عامل ايه؟» 💛\nافتح اللينك واسمع على مهلك:\n${link}`)
+  const waText = encodeURIComponent(`${cleanText(to, 30)}، لو يومك تقيل، خد دقيقتين واسمع دي.\nاخترتها وانت في بالي 💛\n${link}`)
 
   // الحقول التلاتة — نفس النصوص والتحقق بالظبط، الاختلاف في الشكل بس
   const fields = [
@@ -1299,7 +1325,9 @@ function GiftSendScreen({ seed, onHome, reduce }) {
 
 export default function App() {
   const reduce = useReducedMotion()
-  const [giftData] = useState(() => parseGift()) // هدية واصلة في اللينك؟ بتتفتح قبل أي حاجة
+  const [giftData, setGiftData] = useState(() => parseLegacyGift()) // هدية واصلة في اللينك؟ بتتفتح قبل أي حاجة
+  // لينك جديد (مضغوط أو قصير) بيتفكّ بعد ما الصفحة تفتح، ولو مش موجود بنقولها بهدوء مش بنسيبها صفحة ميتة
+  const [giftState, setGiftState] = useState(() => (giftData ? 'ok' : hasGiftInUrl() ? 'loading' : 'none'))
   // صفحات البحث بتفتح الحزمة على طول: /?f=<id> (لو مفيش هدية في اللينك)
   const [deepFeeling] = useState(() => {
     try {
@@ -1308,6 +1336,16 @@ export default function App() {
     } catch { return null }
   })
   const [screen, setScreen] = useState(() => (giftData ? 'gift' : deepFeeling ? 'intensity' : 'home'))
+  // لينك هدية جديد بيتفكّ هنا: المضغوط محتاج فكّ ضغط، والقصير (/g/<id>) محتاج طلب من Supabase
+  useEffect(() => {
+    if (giftState !== 'loading') return
+    let alive = true
+    resolveGift().then(g => {
+      if (!alive) return
+      if (g) { setGiftData(g); setScreen('gift'); setGiftState('ok') } else setGiftState('missing')
+    })
+    return () => { alive = false }
+  }, [])
   const [giftSeed, setGiftSeed] = useState(null) // حزمة جاهزة لشاشة الإرسال (من شاشة الحزمة)
   const [librarySeed, setLibrarySeed] = useState(null) // بلاي ليست مختارة من الرئيسية لشاشة المكتبة
   // القارئ المختار — بيتحفظ على الجهاز وبيسري على كل التلاوات (الحزم والهدايا والمكتبة)
@@ -1540,6 +1578,13 @@ export default function App() {
       />
 
       <main className="relative z-10 max-w-5xl mx-auto px-4 pb-40">
+        {giftState === 'missing' && (
+          <div className="max-w-3xl mx-auto mt-4 mb-6 rounded-3xl glass p-5 sm:p-6 text-center">
+            <p className="font-display font-bold text-lg mb-2">اللينك ده مش شغّال</p>
+            <p className="text-cream/70 text-sm mb-5" style={{ lineHeight: 1.9 }}>يمكن الهدية اتشالت، أو اللينك اتقصّ وانت بتنقله. متزعلش — الهدية بتتبعت تاني في دقيقة.</p>
+            <button onClick={goHome} className="rounded-full px-6 py-3 bg-gold text-night font-bold min-h-[48px]">خدني للرئيسية</button>
+          </div>
+        )}
         {showIosHelp && (
           <div className="max-w-3xl mx-auto mt-2 mb-6 rounded-3xl glass p-5 sm:p-6 relative">
             <button onClick={() => setShowIosHelp(false)} aria-label="اقفل التعليمات" className="absolute top-3 left-3 w-11 h-11 rounded-full bg-night-3 ring-1 ring-white/15 flex items-center justify-center"><X size={18} /></button>

@@ -7,7 +7,7 @@
 
 const URL_BASE = (import.meta.env.VITE_SUPABASE_URL || '').replace(/\/+$/, '')
 const ANON = import.meta.env.VITE_SUPABASE_ANON_KEY || ''
-const TABLE = 'qalbik_sync'
+// كل الوصول عن طريق دالتين على السيرفر — الجدول نفسه مقفول على المتصفح
 const SYNC_KEY = 'qalbik.sync'
 
 export const syncConfigured = Boolean(URL_BASE && ANON)
@@ -91,21 +91,25 @@ const headers = () => ({
 export const pushState = async (meta, state) => {
   const key = await deriveKey(meta.code, meta.salt)
   const payload = await encrypt(key, { ...state, pushedAt: new Date().toISOString() })
-  const res = await fetch(`${URL_BASE}/rest/v1/${TABLE}?on_conflict=space_id`, {
+  const res = await fetch(`${URL_BASE}/rest/v1/rpc/qalbik_sync_push`, {
     method: 'POST',
-    headers: { ...headers(), Prefer: 'resolution=merge-duplicates,return=minimal' },
-    body: JSON.stringify([{ space_id: meta.spaceId, payload, updated_at: new Date().toISOString() }]),
+    headers: headers(),
+    body: JSON.stringify({ p_space: meta.spaceId, p_payload: payload }),
   })
   if (!res.ok) throw new Error(`فشل الرفع (${res.status})`)
 }
 
 export const pullState = async (meta) => {
-  const res = await fetch(`${URL_BASE}/rest/v1/${TABLE}?space_id=eq.${meta.spaceId}&select=payload,updated_at`, { headers: headers() })
+  const res = await fetch(`${URL_BASE}/rest/v1/rpc/qalbik_sync_pull`, {
+    method: 'POST',
+    headers: headers(),
+    body: JSON.stringify({ p_space: meta.spaceId }),
+  })
   if (!res.ok) throw new Error(`فشل التنزيل (${res.status})`)
-  const rows = await res.json()
-  if (!rows.length) return null
+  const row = await res.json()
+  if (!row || !row.payload) return null
   const key = await deriveKey(meta.code, meta.salt)
-  return { state: await decrypt(key, rows[0].payload), updatedAt: rows[0].updated_at }
+  return { state: await decrypt(key, row.payload), updatedAt: row.updated_at }
 }
 
 // الدمج: الاتحاد بالمعرّف. مفيش حاجة بتتمسح من أي جهاز بالغلط، والأحدث الأول.

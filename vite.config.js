@@ -137,4 +137,6 @@ self.addEventListener('fetch', (e) => {
   }
 }
 
-export default defineConfig({ base: './', plugins: [react(), tailwindcss(), swPlugin()] })
+// base '/' مش './': اللينك القصير /g/<id> بيترجع منه index.html من جذر الموقع،
+// ولو المسارات نسبية المتصفح بيدوّر على /g/assets/... ويلاقي صفحة بيضا.
+export default defineConfig({ base: '/', plugins: [react(), tailwindcss(), swPlugin()] })
