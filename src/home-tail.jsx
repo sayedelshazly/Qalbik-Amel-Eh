@@ -14,7 +14,7 @@ const GIFT_CTA = 'ابعتلهم اللي يطمّنهم'
 function Mark() {
   return (
     <svg viewBox={MARK_VIEWBOX} aria-hidden="true" fill="none">
-      <g stroke="currentColor" strokeLinecap="round" strokeLinejoin="round">
+      <g className="qk-mark-spin" stroke="currentColor" strokeLinecap="round" strokeLinejoin="round">
         <circle cx="50" cy="50" r="46" strokeWidth="3" />
         {MARK_PETALS.map(({ d, rotate }) => (
           <path key={rotate} d={d} strokeWidth="5" transform={`rotate(${rotate} 50 50)`} />

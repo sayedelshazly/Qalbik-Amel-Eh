@@ -7,9 +7,10 @@ export const MARK_VIEWBOX = '0 0 100 100'
 const PETAL = 'M50 42 C58 36 58 24 50 15 C42 24 42 36 50 42'
 export const MARK_PETALS = Array.from({ length: 8 }, (_, i) => ({ d: PETAL, rotate: i * 45 }))
 
-// spin: اللفة الهادية بتتحط بس لما الشمسة تكون هي علامة الموقع (الهيرو وشاشة الهدية).
-// الزخارف الخلفية وزوايا الكروت بتفضل ساكنة. اللفة CSS transform بس وبتقف مع prefers-reduced-motion.
-export function SiteMark({ spin = false }) {
+// كل شمسة في الموقع بتلف بنفس اللفة الهادية (٢٤ ثانية للفة، linear، CSS transform بس،
+// وبتقف مع prefers-reduced-motion). المركز ٥٠/٥٠ في الـ viewBox = نص الرسمة نفسها،
+// فكل شمسة بتلف حول نفسها مهما كان مقاسها. spin={false} لو احتجنا نسيب واحدة ساكنة.
+export function SiteMark({ spin = true }) {
   return (
     <g className={spin ? 'qk-mark-spin' : undefined} stroke={GOLD} fill="none" strokeLinecap="round" strokeLinejoin="round">
       {/* pathLength=100 عشان أي أنيميشن رسم بالـ stroke يقدر يستخدم نفس الأرقام لكل شكل */}

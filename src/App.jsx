@@ -145,15 +145,14 @@ function EqBars({ playing }) {
   )
 }
 
-// زخرفة الموقع: شمسة ثمانية البتلات (src/mark.jsx) بنبضة هادية
-// spin: للعلامة نفسها بس (الهيرو وشاشة الهدية) — بتلف ببطء طول ما التطبيق مفتوح
-function Ornament({ className = '', spin = false }) {
+// زخرفة الموقع: شمسة ثمانية البتلات (src/mark.jsx) بنبضة هادية — وبتلف ببطء طول ما التطبيق مفتوح
+function Ornament({ className = '' }) {
   const reduce = useReducedMotion()
   return (
     <motion.svg viewBox={MARK_VIEWBOX} className={className} aria-hidden="true" fill="none"
       animate={reduce ? undefined : { scale: [1, 1.05, 1] }}
       transition={{ duration: 11, repeat: Infinity, ease: 'easeInOut' }}>
-      <SiteMark spin={spin} />
+      <SiteMark />
     </motion.svg>
   )
 }
@@ -1533,7 +1532,7 @@ export default function App() {
                 </motion.div>
                 <motion.div animate={{ x: par.x, y: par.y }} transition={{ duration: 1.4, ease: 'easeOut' }} className="relative">
                   <p className="qk-hero-greet text-gold-soft/90 text-lg sm:text-xl mb-4 font-display">{greetingNow()}، وأهلاً بيك</p>
-                  <div className="qk-hero-mark flex justify-center"><Ornament className="w-20 h-20 mx-auto mb-6 opacity-70" spin /></div>
+                  <div className="qk-hero-mark flex justify-center"><Ornament className="w-20 h-20 mx-auto mb-6 opacity-70" /></div>
                   <h1 className="font-display font-bold" style={{ fontSize: 'clamp(2.4rem, 7vw, 4.2rem)', lineHeight: 1.4 }}>قلبك عامل <span className="shimmer-gold">ايه؟</span></h1>
                   <p className="mt-4 text-xl sm:text-2xl text-cream/75" style={{ lineHeight: 1.9 }}>قُلّنا حاسس بإيه… وخُد اللي يطمّن قلبك من القرآن والسنة</p>
                 </motion.div>
@@ -1788,7 +1787,7 @@ export default function App() {
           {screen === 'gift' && giftData && (
             <motion.div key="gift" initial={{ opacity: 0, y: 18 }} animate={{ opacity: 1, y: 0 }} exit={{ opacity: 0, transition: SCREEN_OUT }} transition={SCREEN_IN} className="pt-8 max-w-3xl mx-auto space-y-8">
               <div className="text-center">
-                <Ornament className="w-16 h-16 mx-auto mb-5 opacity-70" spin />
+                <Ornament className="w-16 h-16 mx-auto mb-5 opacity-70" />
                 <h2 className="font-display font-bold" style={{ fontSize: 'clamp(1.9rem, 5.5vw, 3rem)', lineHeight: 1.5 }}>يا {giftData.to}،</h2>
                 <p className="mt-3 text-xl text-cream/85" style={{ lineHeight: 2 }}>حد بيحبك باعتلك دي عشان حاسس بيك</p>
                 {giftData.from && <p className="mt-2 text-gold-soft text-lg">من: {giftData.from}</p>}
