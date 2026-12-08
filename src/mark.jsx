@@ -10,11 +10,12 @@ export const MARK_PETALS = Array.from({ length: 8 }, (_, i) => ({ d: PETAL, rota
 export function SiteMark() {
   return (
     <g stroke={GOLD} fill="none" strokeLinecap="round" strokeLinejoin="round">
-      <circle cx="50" cy="50" r="46" strokeWidth="0.7" />
+      {/* pathLength=100 عشان أي أنيميشن رسم بالـ stroke يقدر يستخدم نفس الأرقام لكل شكل */}
+      <circle cx="50" cy="50" r="46" strokeWidth="0.7" pathLength="100" />
       {MARK_PETALS.map(({ d, rotate }) => (
-        <path key={rotate} d={d} strokeWidth="1.2" transform={`rotate(${rotate} 50 50)`} />
+        <path key={rotate} d={d} strokeWidth="1.2" transform={`rotate(${rotate} 50 50)`} pathLength="100" />
       ))}
-      <circle cx="50" cy="50" r="5.5" strokeWidth="1.1" />
+      <circle cx="50" cy="50" r="5.5" strokeWidth="1.1" pathLength="100" />
     </g>
   )
 }

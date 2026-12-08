@@ -113,6 +113,14 @@ const parseGift = () => {
   } catch { return null }
 }
 // تحية على قد الساعة — صباح/نهار/مسا/سكون الليل، من غير وعود تنبيهات وهمية
+// أنيميشن الهيرو — معاينة محلية بس: ?anim=1 / ?anim=2. من غير الباراميتر مفيش أي حركة زيادة.
+const ANIM = (() => {
+  try {
+    const v = new URLSearchParams(window.location.search).get('anim')
+    return v === '1' || v === '2' ? v : null
+  } catch { return null }
+})()
+
 const greetingNow = () => {
   const h = new Date().getHours()
   if (h >= 5 && h < 12) return 'صباح الخير'
@@ -1530,9 +1538,9 @@ export default function App() {
                     className="w-[min(78vw,430px)] h-[min(78vw,430px)] rounded-full blur-3xl -mt-6"
                     style={{ background: 'radial-gradient(circle, rgba(201,162,75,.16) 0%, rgba(201,162,75,.05) 45%, transparent 70%)' }} />
                 </motion.div>
-                <motion.div animate={{ x: par.x, y: par.y }} transition={{ duration: 1.4, ease: 'easeOut' }} className="relative">
-                  <p className="text-gold-soft/90 text-lg sm:text-xl mb-4 font-display">{greetingNow()}، وأهلاً بيك</p>
-                  <Ornament className="w-20 h-20 mx-auto mb-6 opacity-70" />
+                <motion.div animate={{ x: par.x, y: par.y }} transition={{ duration: 1.4, ease: 'easeOut' }} className={`relative${ANIM ? ` qk-anim qk-anim--${ANIM}` : ''}`}>
+                  <p className="qk-hero-greet text-gold-soft/90 text-lg sm:text-xl mb-4 font-display">{greetingNow()}، وأهلاً بيك</p>
+                  <div className="qk-hero-mark flex justify-center"><Ornament className="w-20 h-20 mx-auto mb-6 opacity-70" /></div>
                   <h1 className="font-display font-bold" style={{ fontSize: 'clamp(2.4rem, 7vw, 4.2rem)', lineHeight: 1.4 }}>قلبك عامل <span className="shimmer-gold">ايه؟</span></h1>
                   <p className="mt-4 text-xl sm:text-2xl text-cream/75" style={{ lineHeight: 1.9 }}>قُلّنا حاسس بإيه… وخُد اللي يطمّن قلبك من القرآن والسنة</p>
                 </motion.div>
