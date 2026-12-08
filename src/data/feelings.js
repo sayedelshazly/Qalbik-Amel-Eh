@@ -14,7 +14,9 @@ export const getPassage = (key) => verses.passages[key]
 // مدد العفاسي مثبّتة جوه verses.json، ومدد الباقيين في durations.json (من حجم الملف بمعدل البت الفعلي لكل قارئ).
 export const RECITERS = [
   { id: 'ar.alafasy', name: 'مشاري راشد العفاسي' },
-  { id: 'ar.husary', name: 'محمود خليل الحصري' },
+  { id: 'ar.ahmedajamy', name: 'أحمد بن علي العجمي' },
+  { id: 'ar.hudhaify', name: 'علي بن عبدالرحمن الحذيفي' },
+  { id: 'ar.muhammadjibreel', name: 'محمد جبريل' },
   { id: 'ar.minshawi', name: 'محمد صديق المنشاوي' },
   { id: 'ar.mahermuaiqly', name: 'ماهر المعيقلي' },
 ]

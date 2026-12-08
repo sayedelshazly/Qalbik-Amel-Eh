@@ -185,9 +185,16 @@ function AyahText({ text }) {
 function ReciterPicker({ reciter, onChange }) {
   const reduce = useReducedMotion()
   const [open, setOpen] = useState(false)
+  const listRef = useRef(null)
+  // لما القائمة تفتح بنزوّد الصفحة لفوق شوية عشان الستة قرّاء يبانوا كلهم فوق شريط التنقل
+  const toggle = () => {
+    const next = !open
+    setOpen(next)
+    if (next) setTimeout(() => listRef.current?.scrollIntoView({ block: 'center', behavior: reduce ? 'auto' : 'smooth' }), 500)
+  }
   return (
     <div className="mt-3">
-      <button onClick={() => setOpen(o => !o)} aria-expanded={open} aria-haspopup="listbox"
+      <button onClick={toggle} aria-expanded={open} aria-haspopup="listbox"
         className="inline-flex items-center gap-2 rounded-full px-4 py-2.5 bg-night-3 ring-1 ring-white/15 hover:ring-gold/60 transition min-h-[48px] text-base">
         <Headphones size={18} className="text-gold" />
         <span>القارئ: <span className="text-gold-soft font-semibold">{reciterName(reciter)}</span></span>
@@ -197,7 +204,7 @@ function ReciterPicker({ reciter, onChange }) {
         {open && (
           <motion.div initial={{ height: 0, opacity: 0 }} animate={{ height: 'auto', opacity: 1 }} exit={{ height: 0, opacity: 0 }}
             transition={{ duration: reduce ? 0.15 : 0.45, ease: 'easeOut' }} className="overflow-hidden">
-            <ul role="listbox" aria-label="اختار القارئ" className="mt-3 rounded-2xl bg-night/80 ring-1 ring-white/10 p-2 space-y-1 text-start">
+            <ul ref={listRef} role="listbox" aria-label="اختار القارئ" className="mt-3 rounded-2xl bg-night/80 ring-1 ring-white/10 p-2 space-y-1 text-start">
               {RECITERS.map(r => (
                 <li key={r.id}>
                   <button role="option" aria-selected={r.id === reciter}
