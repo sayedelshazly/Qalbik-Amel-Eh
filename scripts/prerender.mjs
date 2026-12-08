@@ -371,7 +371,7 @@ ${[`${SITE}/`, ...urls].map((u) => `  <url><loc>${u}</loc><lastmod>${today}</las
 // والبيانات المنظمة، وبنعمل preload لأهم خطين قبل الـ CSS عشان أول رسم
 // للنص ميتأخرش.
 const HOME_DESC = 'اختار اللي حاسس بيه — قلق، خوف، حزن، وحدة، ذنب، غضب — وخُد آيات قرآنية بمعانيها وحديث صحيح ودعاء، بصوت قارئ تحبه. تطبيق عربي مجاني، ويشتغل أوفلاين.'
-const GIFT_DESC = 'حد بعتلك هدية على قد اللي انت فيه: آية قرآنية بمعناها، وحديث صحيح، ودعاء. افتحها من قلبك عامل ايه؟'
+const GIFT_DESC = 'حد بعتلك حاجة من القلب: آية على قد اللي انت فيه بمعناها، وحديث صحيح، ودعاء. افتحها من «قلبك عامل ايه؟»'
 
 function injectHead(html, tags) {
   if (!html.includes('</head>')) throw new Error('index.html: مفيش </head>')
@@ -448,11 +448,11 @@ function writeShells() {
   // vercel.json بيوجّه /g/* عليها، فواتساب وفيسبوك بياخدوا كارت محترم،
   // والتطبيق بيفتح عادي ويقرأ /g/<id> ويعرض الهدية.
   fs.writeFileSync(path.join(DIST, 'gift.html'), injectHead(raw, headTags({
-    title: 'هدية على قد حالك — قلبك عامل ايه؟',
+    title: 'حاجة من القلب — قلبك عامل ايه؟',
     description: GIFT_DESC,
     url: null,
     image: `${SITE}/og/gift.png`,
-    imageAlt: 'هدية من قلبك عامل ايه؟',
+    imageAlt: 'حاجة من القلب — قلبك عامل ايه؟',
     type: 'website',
     robots: 'noindex,follow',
   })))

@@ -36,6 +36,11 @@ async function buildCards() {
 
   // أقصر آية كاملة في المقطع — بنعرض آية كاملة، عمرنا ما بنقطع نص آية
   const shortestAyah = (ayat) => ayat.reduce((a, b) => (String(b.text).length < String(a.text).length ? b : a))
+  // آية بمرجعها من verses.json نفسه — أي نص قرآني في الموقع لازم ييجي من البيانات الموثّقة
+  const ayahByRef = (ref) => verses.verses[ref]
+    || Object.values(verses.passages).map((p) => p.ayat.find((a) => a.ref === ref)).find(Boolean)
+    || (() => { throw new Error(`الآية ${ref} مش موجودة في verses.json`) })()
+  const refLabel = (a) => `${String(a.surahName).replace(/^سُورَةُ\s*/, 'سورة ')} · ${AR(a.ayah)}`
   const refOf = (surahName, a) => `${String(surahName).replace(/^سُورَةُ\s*/, 'سورة ')} · ${AR(a.ayah)}`
 
   cards.push({
@@ -47,12 +52,13 @@ async function buildCards() {
     footer: 'اختار اللي حاسس بيه وخُد اللي يطمّن قلبك · qalbik-amel-eh.vercel.app',
   })
 
+  const giftAyah = ayahByRef('94:6') // إِنَّ مَعَ ٱلْعُسْرِ يُسْرًۭا
   cards.push({
     file: 'gift', kind: 'gift',
-    eyebrow: 'هدية من قلبك عامل ايه؟',
-    title: 'حد بعتلك هدية على قد حالك',
-    verse: 'وَجَعَلَ بَيْنَكُم مَّوَدَّةً وَرَحْمَةً',
-    ref: 'الروم · ٢١',
+    eyebrow: 'قلبك عامل ايه؟ · هدية',
+    title: 'حاجة من القلب',
+    verse: giftAyah.text,
+    ref: refLabel(giftAyah),
     footer: 'افتح الهدية: آية وتفسير ودعاء · qalbik-amel-eh.vercel.app',
   })
 
