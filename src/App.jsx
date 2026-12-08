@@ -1092,7 +1092,7 @@ function StoryShareSheet({ data, onClose }) {
   }
 
   return (
-    <motion.div className="fixed inset-0 z-[70] flex items-center justify-center px-4 py-6"
+    <motion.div className="fixed inset-0 z-[80] flex items-center justify-center px-4 py-6"
       initial={{ opacity: 0 }} animate={{ opacity: 1 }} exit={{ opacity: 0 }} transition={{ duration: reduce ? 0.15 : 0.35 }}
       role="dialog" aria-modal="true" aria-label="صورة الآية جاهزة للمشاركة">
       <button aria-label="اقفل" onClick={onClose} className="absolute inset-0 bg-night/85" style={{ backdropFilter: 'blur(6px)' }} />
