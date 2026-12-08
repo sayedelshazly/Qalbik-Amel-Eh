@@ -107,6 +107,26 @@ nav[aria-label="التنقل الرئيسي"] button > span.absolute{
   border-radius:12px !important; background:var(--gold-dim) !important;
   box-shadow:inset 0 0 0 1px var(--hair-gold) !important;
 }
+/* الشاشات الضيقة (٣٢٠ و٣٦٠): أيقونة فوق الاسم بدل ما الأربعة يزنقوا بعض ويطلع آخر عنصر برّه الشاشة.
+   نفس مساحة اللمس (٥٦px طول) والاسم كامل ومقروء، والتبديل عند ٤٢٠px اللي الاسم الطويل بيرجع فيها. */
+@media (max-width:419px){
+  nav[aria-label="التنقل الرئيسي"] > div{
+    padding-inline:.4rem !important;
+    gap:.15rem !important;
+  }
+  nav[aria-label="التنقل الرئيسي"] button{
+    flex:1 1 0 !important;
+    min-width:0 !important;
+    flex-direction:column !important;
+    justify-content:center !important;
+    gap:.2rem !important;
+    padding-inline:.15rem !important;
+    font-size:.8rem !important;
+    line-height:1.15 !important;
+  }
+  nav[aria-label="التنقل الرئيسي"] button svg{ width:18px !important; height:18px !important; }
+}
+
 main{ padding-bottom:calc(var(--nav-h) + 2rem) !important; }
 footer{
   border-top:1px solid var(--line-2) !important;
