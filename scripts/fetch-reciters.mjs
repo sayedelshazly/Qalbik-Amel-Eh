@@ -5,15 +5,17 @@
 import { readFileSync, writeFileSync } from 'node:fs'
 
 export const NEW_EDITIONS = {
-  'ar.husary': 'محمود خليل الحصري',
-  'ar.minshawi': 'محمد صديق المنشاوي',
-  'ar.mahermuaiqly': 'ماهر المعيقلي',
+  'ar.ahmedajamy': 'أحمد بن علي العجمي',
+  'ar.hudhaify': 'علي بن عبدالرحمن الحذيفي',
+  'ar.muhammadjibreel': 'محمد جبريل',
 }
 const CDN = 'https://cdn.islamic.network/quran/audio/128'
 // معدل البت الفعلي لكل قارئ — اتحقق منه بـ ffprobe على عينات من ملفاته (الحجم × ٨ ÷ مدة ffprobe):
-// الحصري والمنشاوي (والعفاسي) 128kbps CBR، أما ماهر المعيقلي فملفاته على نفس مسار /128/
+// المنشاوي (والعفاسي) 128kbps CBR، أما ماهر المعيقلي فملفاته على نفس مسار /128/
 // بتيجي 64kbps فعلياً — من غير التصحيح ده كانت مدده هتطلع نص الحقيقي.
-const BITRATES = { 'ar.husary': 128000, 'ar.minshawi': 128000, 'ar.mahermuaiqly': 64000 }
+// مدد التلاتة الجداد اللي في durations.json اتقاست بـffprobe على ملفات الـCDN نفسها، مش بالحسبة دي؛
+// لو هتعيد تشغيل السكربت راجع الـbitrate الفعلي لكل قارئ الأول.
+const BITRATES = { 'ar.ahmedajamy': 128000, 'ar.hudhaify': 128000, 'ar.muhammadjibreel': 128000 }
 
 const data = JSON.parse(readFileSync(new URL('../src/data/verses.json', import.meta.url), 'utf8'))
 const nums = new Set()
