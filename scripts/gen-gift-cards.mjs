@@ -177,11 +177,39 @@ const V4 = (d) => `
 .v4 .domain{position:absolute;bottom:44px;right:76px;font-size:19px;color:rgba(22,38,63,.42)}
 </style>`
 
+// ---------- ٥. بوستر بنص في النص: نفس بحر البوستر، والمحتوى متوسّط زي الأول ----------
+const V5 = (d) => `
+<div class="card v5">
+  <div class="glow"></div>
+  <div class="watermark">${ORNAMENT}</div>
+  <div class="mid">
+    <div class="brand">قلبك عامل ايه؟</div>
+    <div class="phrase">${d.phrase}</div>
+    <div class="rule"></div>
+    <div class="verse">${d.verse}</div>
+    <div class="ref">${d.ref}</div>
+  </div>
+  <div class="domain">${d.domain}</div>
+</div>
+<style>
+.v5{background:#0B1426}
+.v5 .glow{position:absolute;inset:0;background:radial-gradient(760px 470px at 50% 44%, rgba(37,64,110,.42), transparent 72%),radial-gradient(600px 380px at 92% 6%, rgba(201,162,75,.16), transparent 70%),radial-gradient(560px 360px at 4% 96%, rgba(201,162,75,.1), transparent 72%)}
+.v5 .watermark{position:absolute;left:50%;top:50%;width:860px;height:860px;margin:-430px 0 0 -430px;color:#C9A24B;opacity:.055}
+.v5 .mid{position:absolute;inset:0;display:flex;flex-direction:column;align-items:center;justify-content:center;padding:0 84px 44px;text-align:center}
+.v5 .brand{font-size:23px;font-weight:500;color:#C9A24B;letter-spacing:.14em}
+.v5 .phrase{font-size:118px;color:#F2DFAF;margin-top:14px;text-shadow:0 6px 40px rgba(0,0,0,.5)}
+.v5 .rule{width:110px;height:1.5px;background:linear-gradient(90deg,transparent,#E9CE8C,transparent);margin:26px 0 22px}
+.v5 .verse{font-size:46px;color:#F7F1E3}
+.v5 .ref{font-size:23px;color:#C9A24B;margin-top:12px}
+.v5 .domain{position:absolute;left:0;right:0;bottom:44px;text-align:center;font-size:21px;color:rgba(245,239,224,.45);letter-spacing:.04em}
+</style>`
+
 const VARIANTS = [
   { id: 'v1-night', label: 'ليلي — صورة سماء حقيقية', html: V1 },
   { id: 'v2-paper', label: 'ورق — كارت مطبوع كريمي', html: V2 },
   { id: 'v3-poster', label: 'بوستر — الخط هو الصورة', html: V3 },
   { id: 'v4-split', label: 'نص صورة ونص ورقة', html: V4 },
+  { id: 'v5-poster-centered', label: 'بوستر — المحتوى متوسّط', html: V5 },
 ]
 
 const FIT_JS = `
