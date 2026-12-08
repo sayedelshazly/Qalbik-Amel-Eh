@@ -1081,7 +1081,7 @@ function InstallHelpSheet({ onClose }) {
           className="absolute top-3 left-3 w-11 h-11 rounded-full bg-night-3 ring-1 ring-white/15 flex items-center justify-center">
           <X size={18} />
         </button>
-        <p className="text-center text-gold font-display font-bold mb-4 mt-1">تثبيت التطبيق على آيفون</p>
+        <p className="text-center text-gold font-display font-bold mb-4 mt-1 px-12">تثبيت التطبيق على آيفون</p>
         <ol className="text-cream/80 space-y-2 pe-1" style={{ lineHeight: 2 }}>
           <li>١ — وانت في متصفح سفاري، دوس زرار «مشاركة» اللي تحت.</li>
           <li>٢ — اختار «إضافة إلى الشاشة الرئيسية».</li>
