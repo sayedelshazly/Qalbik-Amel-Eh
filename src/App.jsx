@@ -15,6 +15,7 @@ import {
   pushState, pullState, mergeStates, downloadBackup, readBackupFile,
 } from './sync'
 import { SiteMark, MARK_VIEWBOX } from './mark'
+import { TopBar } from './topbar'
 import {
   FEELINGS, SITUATIONS, getVerse, getPassage, matchFeeling, poolSorted,
   RECITERS, DEFAULT_RECITER, reciterName, audioFor, ayahSeconds, passageSeconds,
@@ -1494,27 +1495,16 @@ export default function App() {
       <div aria-hidden="true" className="fixed -top-44 left-1/2 -translate-x-1/2 w-[900px] max-w-none h-[480px] rounded-full pointer-events-none" style={{ background: 'radial-gradient(ellipse, rgba(201,162,75,.07) 0%, transparent 65%)' }} />
       <div aria-hidden="true" className="fixed -bottom-24 -right-24 w-[560px] max-w-none h-[380px] rounded-full pointer-events-none" style={{ background: 'radial-gradient(ellipse, rgba(22,38,63,.6) 0%, transparent 70%)' }} />
 
-      <header className="relative z-10 max-w-5xl mx-auto flex flex-wrap items-center justify-between gap-2 px-4 py-4">
-        <button onClick={goHome} className="flex items-center gap-2 text-gold font-bold text-xl min-h-[48px] font-display">
-          <Heart size={22} fill={GOLD} className="text-gold" /> قلبك عامل ايه؟
-        </button>
-        <div className="flex items-center gap-2">
-          {installable && (
-            <button onClick={doInstall} className="flex items-center gap-1.5 rounded-full px-4 py-2.5 ring-1 ring-gold/50 text-gold-soft bg-night-2 min-h-[48px]" aria-label="ثبّت التطبيق على موبايلك">
-              <Download size={18} /> <span className="hidden sm:inline">ثبّت التطبيق</span>
-            </button>
-          )}
-          <button onClick={() => setLarge(l => !l)} className={`flex items-center gap-1.5 rounded-full px-4 py-2.5 ring-1 transition min-h-[48px] ${large ? 'bg-gold text-night font-bold' : 'bg-night-2 ring-white/15'}`} aria-pressed={large} aria-label="خط كبير واستماع">
-            <Type size={18} /> <span className="hidden sm:inline">خط كبير واستماع</span>
-          </button>
-          <button onClick={() => setScreen('saved')} className="rounded-full bg-night-2 ring-1 ring-white/15 min-h-[48px] min-w-[48px] flex items-center justify-center" aria-label="آيات طمّنتني">
-            <Bookmark size={19} className={savedVerses.length ? 'text-gold' : ''} />
-          </button>
-          <button onClick={() => setScreen('diary')} className="rounded-full bg-night-2 ring-1 ring-white/15 min-h-[48px] min-w-[48px] flex items-center justify-center" aria-label="دفتر مشاعري">
-            <CalendarHeart size={19} />
-          </button>
-        </div>
-      </header>
+      <TopBar
+        large={large}
+        setLarge={setLarge}
+        installable={installable}
+        doInstall={doInstall}
+        savedCount={savedVerses.length}
+        onSaved={() => setScreen('saved')}
+        onDiary={() => setScreen('diary')}
+        onHome={goHome}
+      />
 
       <main className="relative z-10 max-w-5xl mx-auto px-4 pb-40">
         {showIosHelp && (
