@@ -467,9 +467,7 @@ header.qk-bar .qk-barA .qk-ico[aria-pressed="true"]{
 }
 
 /* ============================================================
-   22. تحت الرئيسية — «قولّنا» بالصوت، كارت الهدية، وسطر المصادر
-   نسختين للمعاينة: .qk-v1 كروت هادية / .qk-v2 أسطر خفيفة
-   (التوجيه المؤقت ?v=2 بيتشال بعد ما يختار)
+   22. تحت الرئيسية — «قولّنا» بالصوت، كارت الهدية، والفقرة التوضيحية
    ============================================================ */
 
 .qk-tail{ max-width:46rem; margin-inline:auto; margin-top:2.5rem; }
@@ -484,7 +482,7 @@ header.qk-bar .qk-barA .qk-ico[aria-pressed="true"]{
 }
 .qk-say-mark svg{ width:23px; height:23px; }
 
-/* العناوين: نفس قواعد الموقع بتقفل كل h2/p في المتن، فبنفكّها هنا بالقصد */
+/* العناوين: قواعد الموقع بتقفل كل h2/p في المتن، فبنفكّها هنا بالقصد */
 .qk-tail .qk-say-title{
   margin:0 !important; font-family:var(--font-display); font-weight:700 !important;
   color:var(--cream) !important; text-align:start !important;
@@ -507,7 +505,13 @@ header.qk-bar .qk-barA .qk-ico[aria-pressed="true"]{
   text-align:start !important; text-wrap:pretty;
 }
 
-/* — خانة الجملة — */
+/* — كارت «قولّنا» — */
+.qk-tail .qk-say{
+  padding:1.1rem 1rem !important; border-radius:var(--r-lg) !important;
+  background:linear-gradient(180deg, rgba(22,38,63,.62), rgba(11,20,38,.55));
+  border:1px solid var(--line);
+  box-shadow:var(--shadow-1), inset 0 1px 0 rgba(255,255,255,.04);
+}
 .qk-say-field{ position:relative; margin-top:.9rem; }
 /* قواعد الموقع العامة بتقفل شكل كل input في المتن، فبنفكّها هنا */
 .qk-say-input{
@@ -540,14 +544,13 @@ header.qk-bar .qk-barA .qk-ico[aria-pressed="true"]{
 .qk-say-actions{ display:grid; grid-template-columns:1fr 1fr; gap:.5rem; margin-top:.65rem; }
 .qk-tail .qk-say-note{ margin:.7rem 0 0 !important; text-align:center !important; color:var(--gold-hi) !important; font-size:.8rem !important; line-height:1.7 !important; }
 
-/* ---------- النسخة ١: كروت هادية ---------- */
-.qk-tail .qk-say--1,.qk-tail .qk-gift--1{
-  padding:1.1rem 1rem !important; border-radius:var(--r-lg) !important;
+/* — كارت الهدية — */
+.qk-tail .qk-gift{
+  margin-top:.9rem; padding:1.1rem 1rem !important; border-radius:var(--r-lg) !important;
   background:linear-gradient(180deg, rgba(22,38,63,.62), rgba(11,20,38,.55));
   border:1px solid var(--line);
   box-shadow:var(--shadow-1), inset 0 1px 0 rgba(255,255,255,.04);
 }
-.qk-gift--1{ margin-top:.9rem; }
 .qk-gift-body{ display:flex; align-items:flex-start; gap:.65rem; }
 .qk-gift-text{ min-width:0; }
 .qk-gift-mark{
@@ -565,45 +568,11 @@ header.qk-bar .qk-barA .qk-ico[aria-pressed="true"]{
 .qk-gift-cta:hover{ background:var(--gold-hi); box-shadow:0 12px 26px -14px rgba(201,162,75,.95); }
 .qk-gift-meta{ font-size:.72rem; color:var(--cream-3); }
 
-/* ---------- النسخة ٢: أسطر خفيفة ---------- */
-.qk-tail .qk-say--2,.qk-tail .qk-gift--2{
-  padding:1rem .95rem !important; border-radius:var(--r-md) !important;
-  background:rgba(255,255,255,.025); border:1px solid var(--line-2);
+/* — الفقرة التوضيحية: أفتح للقراية — */
+.qk-note{
+  margin-top:1.6rem; padding:1rem 1.05rem;
+  border-radius:var(--r-md); border:1px solid var(--line-2); background:rgba(255,255,255,.028);
 }
-.qk-v2 .qk-say-title{ font-size:.97rem !important; }
-.qk-v2 .qk-say-sub{ font-size:.8rem !important; }
-.qk-v2 .qk-gift-title{ font-size:.93rem !important; }
-.qk-v2 .qk-gift-sub{ font-size:.78rem !important; }
-.qk-say--2 .qk-say-field{ margin-top:.85rem; }
-.qk-say--2 .qk-say-input{ height:52px !important; border-radius:999px !important; padding-inline:1.05rem 3.2rem !important; font-size:.88rem !important; }
-.qk-mic{
-  position:absolute; inset-inline-end:.3rem; top:50%; transform:translateY(-50%);
-  display:grid; place-items:center; width:40px; height:40px; padding:0;
-  border-radius:999px; border:1px solid var(--hair-gold); background:var(--gold-dim); color:var(--gold-hi);
-  cursor:pointer; transition:background .2s ease, color .2s ease, border-color .2s ease;
-}
-.qk-mic:hover{ background:rgba(201,162,75,.22); color:#FFF6DE; }
-.qk-mic:active{ transform:translateY(-50%) scale(.94); }
-.qk-mic.is-live{ border-color:rgba(226,120,120,.55); background:rgba(226,120,120,.16); color:#F3C2C2; }
-.qk-mic.is-live::after{
-  content:''; position:absolute; inset:-5px; border-radius:999px;
-  border:1px solid rgba(226,120,120,.5); animation:qk-ring 1.5s ease-out infinite;
-}
-@keyframes qk-ring{ 0%{ transform:scale(.92); opacity:.85 } 100%{ transform:scale(1.3); opacity:0 } }
-.qk-say-foot{ display:flex; align-items:center; justify-content:space-between; gap:.5rem .8rem; flex-wrap:wrap; margin-top:.7rem; }
-.qk-tail .qk-say-hint{ margin:0 !important; font-size:.72rem !important; line-height:1.6 !important; color:var(--cream-3) !important; }
-.qk-say--2 .qk-btn--go{ height:42px; padding-inline:1.1rem; }
-.qk-gift--2{ display:flex; align-items:center; gap:.65rem; margin-top:.9rem; }
-.qk-gift--2 .qk-gift-text{ flex:1 1 auto; }
-.qk-gift-go{
-  flex:0 0 auto; display:grid; place-items:center; width:44px; height:44px; padding:0;
-  border-radius:999px; border:1px solid var(--hair-gold); background:var(--gold-dim); color:var(--gold-hi);
-  cursor:pointer; transition:background .22s ease, color .22s ease;
-}
-.qk-gift-go:hover{ background:var(--gold); color:var(--ink-1); }
-
-/* ---------- الفقرة التوضيحية — أفتح للقراية ---------- */
-.qk-note{ margin-top:1.6rem; }
 .qk-tail .qk-note-text{
   margin:0 !important; max-width:none !important; text-align:start !important;
   color:var(--cream-2) !important; font-size:.9rem !important; line-height:2 !important; text-wrap:pretty;
@@ -616,28 +585,17 @@ header.qk-bar .qk-barA .qk-ico[aria-pressed="true"]{
   text-align:start !important;
 }
 .qk-tail .qk-note-care svg{ flex:0 0 auto; margin-top:.45rem; color:var(--gold); }
-.qk-note--1{ padding:1rem 1.05rem; border-radius:var(--r-md); border:1px solid var(--line-2); background:rgba(255,255,255,.028); }
-.qk-note--2{ text-align:center; }
-.qk-tail .qk-note--2 .qk-note-text{ font-size:.85rem !important; line-height:1.95 !important; max-width:40ch !important; margin-inline:auto !important; text-align:center !important; }
-.qk-tail .qk-note--2 .qk-note-care{
-  justify-content:center; border:0 !important; padding-top:0 !important; margin-top:.55rem !important;
-  color:var(--cream-3) !important; font-size:.8rem !important; max-width:42ch !important;
-  margin-inline:auto !important; text-align:start !important;
-}
 
-/* ---------- سطر المصادر — أصغر من المتن ---------- */
+/* — سطر المصادر: أصغر من المتن — */
 .qk-src{ text-align:center; padding:1.7rem 1rem 9rem; border-top:1px solid var(--line-2); }
 .qk-src-brand{ margin:0 0 .3rem; font-family:var(--font-display); font-weight:700; font-size:.78rem; color:var(--gold); }
 .qk-src-line{ margin:0 auto; max-width:44rem; color:var(--cream-3); font-size:.72rem; line-height:1.95; text-wrap:pretty; }
 .qk-src-k{ color:var(--gold-hi); font-weight:700; }
-.qk-src--2 .qk-src-brand{ font-family:var(--font-ui); font-size:.72rem; font-weight:600; color:var(--cream-3); }
-.qk-src--2 .qk-src-line{ font-size:.68rem; max-width:40rem; }
 
-/* ---------- موبايلات ضيقة ---------- */
+/* — موبايلات ضيقة — */
 @media (max-width:359px){
   .qk-btn{ font-size:.78rem; padding:0 .6rem; height:44px; }
+  .qk-say-input{ font-size:.86rem !important; }
   .qk-gift-cta{ font-size:.79rem; padding:0 .85rem; }
-  .qk-say--2 .qk-say-input{ font-size:.8rem !important; }
-  .qk-say--1 .qk-say-input{ font-size:.86rem !important; }
   .qk-gift-foot{ flex-direction:column; align-items:flex-start; gap:.35rem; }
 }

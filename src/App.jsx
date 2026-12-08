@@ -1300,8 +1300,6 @@ export default function App() {
   const [sentence, setSentence] = useState('')
   const [noMatch, setNoMatch] = useState(false)
   const [listening, setListening] = useState(false)
-  // توجيه مؤقت للمعاينة: ?v=2 بيوريك النسخة التانية من أقسام تحت الرئيسية — بيتشال بعد ما يختار
-  const tailV = (() => { try { return new URLSearchParams(window.location.search).get('v') === '2' ? 2 : 1 } catch { return 1 } })()
   const [checked, setChecked] = useState(null)
   const [showDeep, setShowDeep] = useState(false)
   const [diary, setDiary] = useState(() => load('qalbik.diary', []))
@@ -1615,7 +1613,6 @@ export default function App() {
               </div>
 
               <HomeTail
-                v={tailV}
                 sentence={sentence}
                 setSentence={setSentence}
                 submitSentence={submitSentence}
@@ -1913,7 +1910,7 @@ export default function App() {
         )}
       </AnimatePresence>
 
-      <Sources v={tailV} />
+      <Sources />
     </div>
   )
 }
